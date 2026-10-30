@@ -33,6 +33,7 @@ uv run python tools/run_demo.py --dds --live # 계속 실행하면서 실시간 
   명령을 실행하며, lock이 바뀌었으면 먼저 동기화하므로 따로 활성화할 필요가 없습니다.
   (`python ...`을 직접 쓰려면 활성화합니다. Windows: `.venv\Scripts\activate`, 그 외: `source .venv/bin/activate`)
 * 패키지 추가/업그레이드: `uv add <pkg>` / `uv add --dev <pkg>` / `uv lock --upgrade-package <pkg>`
+* pip 사용자용 `requirements.txt`는 `uv.lock`에서 만든 파일입니다(`pip install -r requirements.txt`). 의존성을 바꾸면 다시 만듭니다: `uv export --format requirements-txt --no-hashes -o requirements.txt`
 * 패키지로 설치하지 않습니다(`[tool.uv] package = false`). 스크립트는 저장소 루트에서 실행합니다.
 
 ### 실시간 모니터링

@@ -37,6 +37,7 @@ system or other projects' Python environments.
   runs a command in that environment and re-syncs it first if the lock changed, so no activation is needed.
   (To use `python ...` directly, activate it: `.venv\Scripts\activate` on Windows, `source .venv/bin/activate` elsewhere.)
 * Add or upgrade a package: `uv add <pkg>` / `uv add --dev <pkg>` / `uv lock --upgrade-package <pkg>`.
+* `requirements.txt` is generated from `uv.lock` for pip users (`pip install -r requirements.txt`). Regenerate it after changing dependencies: `uv export --format requirements-txt --no-hashes -o requirements.txt`.
 * The project is not installed as a package (`[tool.uv] package = false`); scripts run from the repository root.
 
 ### Live monitoring
