@@ -2,3 +2,7 @@ __pycache__
 .vscode
 .pytest_cache
 .venv/
+wheels/
+
+# Claude Code local instructions
+CLAUDE.md

@@ -3,7 +3,7 @@ name = "agra-lacal"
 version = "0.1.0"
 description = "A-GRA (AMS-GRA) message exchange over an OMS Language-Agnostic CAL server with a Cyclone DDS backend"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = "==3.12.10"
 dependencies = [
     "websockets>=13",
     "xmlschema>=3.4",

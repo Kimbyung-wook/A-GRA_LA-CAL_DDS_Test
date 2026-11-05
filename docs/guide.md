@@ -1,0 +1,95 @@
+# agra_lacal 길잡이
+
+> English: [guide_en.md](guide_en.md)
+
+처음 이 저장소를 여는 사람이 "무엇이 왜 이렇게 되어 있고, 어디부터 보고, 무엇을 고치면 되는지"를 빠르게 잡도록 정리한 문서입니다.
+설치·실행 명령은 [README.md](../README.md)에 있으므로 여기서는 반복하지 않고 흐름과 판단 근거를 중심으로 설명합니다.
+
+## 1. 한 문단 요약
+A-GRA 6.0a XSD로 정의된 메시지를 Python 노드 두 개가 주고받는지 확인하는 프로젝트입니다.
+A-GRA는 온보드 구간에 OMS CAL/ASB를 요구하므로, Python에서 쓸 수 있는 공식 경로인 **OMS LA-CAL**(WebSocket + OMS JSON)을 직접 구현했습니다.
+노드는 CAL Server에 WebSocket으로 붙고, CAL Server끼리는 **Cyclone DDS**로 연결됩니다.
+시나리오는 MS 인터페이스의 DMS **MMS(Minimum Message Set)**이며, rqt_graph 같은 pub/sub 그래프와 실시간 타이밍 모니터를 함께 제공합니다.
+
+## 2. 지금까지의 결정 (왜 이렇게 되어 있나)
+| 결정 | 근거 |
+|---|---|
+| XSD→IDL→Python 생성 대신 **LA-CAL** | A-GRA ICD §3.3·§11(MA-L2-001~003)이 OMS CAL을 요구. OMS(OMSC-STD-001 §6.5.2)에서 언어 비종속 CAL은 공식 선택지 |
+| DDS 구현체 **Cyclone DDS** | Python 바인딩(`cyclonedds`)이 pip로 바로 설치되고 Windows 휠 제공. 오픈소스(Eclipse) |
+| 메시지별 IDL 대신 **범용 Envelope**(`lacal::CalEnvelope`) | CAL 규격이 ASB 포맷을 자유롭게 둠. 메시지 추가 시 재생성 불필요(MA-L2-002). L1의 `MA_DataPayloadWrapper`와 같은 구조 |
+| 페이로드는 **OMS JSON 텍스트**, EXI는 나중에 | 사용자 선택: "XML 먼저, EXI는 이후". `encoding` 필드(1=JSON, 2=XML, 3=EXI)로 확장 여지 확보 |
+| QoS는 **UCI primitive** 기준 | MS L1 Volume §1.2.5: Command/ActionRequest/DataRequest/DataRecord → RELIABLE(`cal/r/…`), Data/Status → BEST_EFFORT(`cal/b/…`) |
+| 그래프는 **CAL Server가 기준 정보** | OWP에는 조회 명령이 없고, DDS discovery로는 서버 단위까지만 보임. ROS 2의 `ros_discovery_info`와 같은 방식으로 `lacal/graph` 토픽에 실음 |
+| 정밀 시계(`server/clock.py`) | Windows Python 3.12의 `time.time()`은 0.5~1 ms 단위로만 증가 → 1 ms 이하 메시지 순서가 뒤바뀌어 보였음 |
+| 패키지 관리 **uv**, Python **3.12.10** 고정 | 시스템/다른 프로젝트와 패키지 충돌 방지, 다른 PC 이관 재현성 |
+
+## 3. 메시지 한 건이 지나가는 길
+`node_a`가 `MA_TxDataPayloadCommand`를 보내고 `node_b`가 받는 경우(서버 2개, DDS 연결):
+
+```
+node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B ─(5)─► node_b
+```
+1. **클라이언트 → 서버**: `client/lacal_client.py`가 `PUB ms.dms {"MA_TxDataPayloadCommand": {...}}` 텍스트 프레임을 보냅니다.
+2. **파싱·검증**: `server/owp_codec.py`가 명령을 나누고, `server/session.py`가 상태(`READY`)와 토픽 허용 여부를 확인합니다.
+   `server/omsjson.py`가 OMS JSON을 XML로 바꿔 XSD로 검증합니다. 실패하면 `-ERR Invalid-Message`. (트레이스 `pub`)
+3. **라우팅**: `server/router.py`가 같은 서버의 구독자에게 전달하고(`deliver`), DDS 백엔드로도 내보냅니다(`dds_out`).
+4. **DDS**: `server/backend_dds.py`가 `CalEnvelope`(CDR 바이너리)를 `cal/r/ms.dms`에 씁니다. 상대 서버는 WaitSet 스레드로 받습니다(`dds_in`).
+   자기 `server_id`가 찍힌 샘플은 무시해 루프를 막습니다.
+5. **서버 → 클라이언트**: 서버 B의 router가 구독 키 (메시지명, 토픽)로 찾아 `MSG <subId> {...}`를 보냅니다(`deliver`).
+
+괄호 안 이름은 트레이스 이벤트 종류이며 `/monitor`에서 이 순서대로 보입니다.
+
+## 4. 처음 볼 때 읽는 순서
+1. [README.md](../README.md): 전체 그림, 실행 명령, 전송 형태 표
+2. `config/server_a_dds.yaml`: 서비스(UUID), 허용 토픽, 백엔드 설정이 어떻게 생겼는지
+3. `nodes/node_a.py`, `nodes/node_b.py`: 시나리오(설정 명령 → Status → 페이로드 송신 → Status, 1 Hz 구독 상태, RxDataPayload 반사)
+4. `client/lacal_client.py` → `server/session.py` → `server/router.py`: 위 3장의 흐름 그대로
+5. `server/omsjson.py`: OMS JSON ⇄ XML 규칙(배열, `$type`, UUID, 특수 실수, 멤버 순서 재정렬)
+6. [graph_api.md](graph_api.md), [trace_api.md](trace_api.md): 관리 API 계약
+7. `tests/test_session_certs.py`: LA-CAL CERT LACAL-000001~014가 어떻게 확인되는지
+
+시퀀스 다이어그램: [sequence_dms.png](sequence_dms.png) (원본 [sequence_dms.drawio](sequence_dms.drawio), `tools/gen_sequence_drawio.py`로 생성)
+
+## 5. 자주 하는 작업
+### 다른 메시지를 시나리오에 넣기
+1. 최소 유효 JSON 틀 만들기: `uv run python tools/json_skeleton.py <메시지명> --check`
+2. 노드에서 `client.subscribe("<메시지명>", "<토픽>", 콜백)` / `client.publish("<토픽>", {"<메시지명>": {...}})`
+3. 토픽이 `allowed_topics`(예: `ms.*`, `ma.*`, `test.*`)에 맞는지 확인
+4. 그래프의 "선언 vs 실제" 비교를 쓰려면 `config/*.yaml`의 `declared.pub/sub`에 `메시지명@토픽` 추가
+5. QoS는 XSD 주석 `UCI_PRIMITIVE`로 자동 결정되므로 따로 설정하지 않습니다(`server/primitives.py`)
+
+### 새 노드(서비스) 추가
+`config/*.yaml`의 `services:`에 `service_id`와 UUID를 넣고, 노드는 `LaCalClient(url, service_id=...)`로 접속합니다.
+`accept_unknown_services: false`이므로 설정에 없는 service_id는 INIT에서 `Unsupported-Service`로 거부됩니다.
+
+### 동작 확인
+- 손으로 OWP 치기: `websocat --protocol owp ws://127.0.0.1:8765` 후 `INIT {...}`, `SUB`, `PUB`
+- 그래프: `uv run python tools/lacal_cli.py graph [--dot]`, 웹 `http://127.0.0.1:8766/graph`
+- 타이밍: `http://127.0.0.1:8766/monitor?admin=http://127.0.0.1:8766,http://127.0.0.1:8776`
+- 메시지 내용 엿보기: `uv run python tools/lacal_cli.py topic echo --topic ms.dms`
+
+### 스키마 갱신 / 다른 PC 이관
+README의 "스키마", "다른 PC로 이관" 절을 따릅니다. 이관은 `scripts/setup.ps1` → `scripts/test.ps1` 두 단계이고,
+인터넷이 없으면 `scripts/download_wheels.ps1`로 받은 `wheels\`를 함께 옮깁니다.
+
+## 6. 겪었던 문제와 교훈
+| 증상 | 원인 → 해결 |
+|---|---|
+| DDS 송신 중 서버가 멈춤 | Python listener 콜백과 `write()`가 GIL·Cyclone 락으로 교착 → listener 대신 **WaitSet 스레드** |
+| Windows에서 서버가 갑자기 접속을 안 받음(WinError 64) | Proactor 루프가 accept 실패 한 번에 수신 소켓을 닫음 → **Selector 루프** 사용(`server/__main__.py`) |
+| 서버가 사라져도 그래프에 남음 | dispose 샘플(InvalidSample)에는 key가 없음 → instance handle ↔ server_id 매핑을 따로 보관 |
+| `key("server_id")` 오류, IdlStruct 정의 실패 | cyclonedds는 필드 선언 뒤에 key를 둬야 하고 `from __future__ import annotations`를 쓰면 안 됨 |
+| 1 ms 이하 메시지 순서가 모니터에서 뒤바뀜 | 거친 `time.time()`(동일 타임스탬프 27%) + `dds_out`을 `write()` 뒤에 찍음 → 정밀 시계, `write()` 전에 기록, 같은 시각이면 인과 순서(pub < dds_out < dds_in < deliver)로 정렬 |
+| 모니터가 백로그에서 멈춤 | 이벤트마다 전체 다시 그림(O(n²)) → 애니메이션 프레임 단위 일괄 렌더 |
+| 내려받은 XSD가 기존과 diff | 줄바꿈(CRLF/LF) 차이 → 텍스트로 읽고 다시 써서 정규화 |
+| 관리 WebSocket이 종료를 막음 | 큐 대기와 `wait_closed`를 경쟁시켜 연결이 끊기면 바로 빠져나오게 함 |
+
+주의: 서버가 서로 다른 호스트에 있으면 타임스탬프 비교에 시계 동기화(PTP 등)가 필요합니다. 같은 PC에서는 그대로 비교할 수 있습니다.
+
+## 7. 남은 과제
+- EXI 페이로드(`encoding` 3)와 L1 DMS 게이트웨이(OMS JSON ⇄ `MA_DataPayloadWrapper`)
+- DDS-Security(mTLS)
+- 서버 간 Subscription Group 조정(현재는 서버마다 한 번씩 전달)
+- rqt_graph 스타일 그래프 웹 UI(데이터 계약은 [graph_api.md](graph_api.md)로 고정됨)
+- MMS 전체 목록 확장(SysML 모델이 저장소에 없어 ICD 시퀀스 표에서 골라 추가)
+- 성능이 필요하면 Rust/C++ 재구현 검토

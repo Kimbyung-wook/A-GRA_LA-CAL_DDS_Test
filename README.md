@@ -2,6 +2,8 @@
 
 > English: [README_en.md](README_en.md)
 
+처음이라면 [docs/guide.md](docs/guide.md)(길잡이: 결정 근거, 메시지 흐름, 읽는 순서, 자주 하는 작업)부터 보세요.
+
 이 프로젝트는 OMS Language-Agnostic CAL(OMSC-SPC-013 RevB, OWP 1.0)을 구현한 Python CAL Server와 CAL Client입니다.
 A-GRA 6.0a 메시지 세트(`A-GRA_MessageDefinitions_v6_0_a.xsd`, 스키마 버전 `006.0.ASK`)를 전달하며,
 데모 노드 두 개가 이를 통해 MS 인터페이스의 DMS Minimum Message Set(MMS)을 주고받습니다.
@@ -17,7 +19,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 
 ## 빠른 시작
 ```
-uv sync                                      # uv.lock에 고정된 버전으로 .venv(Python 3.12) 생성
+uv sync                                      # uv.lock에 고정된 버전으로 .venv(Python 3.12.10) 생성
 uv run pytest                                # 테스트 81개 (서버 2개 DDS 테스트 포함)
 uv run python tools/run_demo.py              # 서버 1개, 로컬 라우팅
 uv run python tools/run_demo.py --dds        # DDS로 연결된 서버 2개, 서버 간 병합 그래프 출력
@@ -27,14 +29,25 @@ uv run python tools/run_demo.py --dds --live # 계속 실행하면서 실시간 
 ### 실행 환경 (uv)
 이 프로젝트는 [uv](https://docs.astral.sh/uv/)로 관리합니다. 패키지가 시스템 Python이나 다른 프로젝트의
 환경에 섞이지 않습니다.
-* `pyproject.toml`에 의존성(`dev` 그룹: pytest)을, `.python-version`에 Python 3.12를, `uv.lock`에 모든 패키지
+* `pyproject.toml`에 의존성(`dev` 그룹: pytest)을, `.python-version`에 Python 3.12.10을, `uv.lock`에 모든 패키지
   버전을 고정합니다. 세 파일은 함께 커밋합니다.
-* `uv sync`는 프로젝트 안에 `.venv/`를 만들고, 필요하면 Python 3.12도 내려받습니다. `uv run <명령>`은 그 환경에서
+* `uv sync`는 프로젝트 안에 `.venv/`를 만들고, 필요하면 Python 3.12.10도 내려받습니다. `uv run <명령>`은 그 환경에서
   명령을 실행하며, lock이 바뀌었으면 먼저 동기화하므로 따로 활성화할 필요가 없습니다.
   (`python ...`을 직접 쓰려면 활성화합니다. Windows: `.venv\Scripts\activate`, 그 외: `source .venv/bin/activate`)
 * 패키지 추가/업그레이드: `uv add <pkg>` / `uv add --dev <pkg>` / `uv lock --upgrade-package <pkg>`
 * pip 사용자용 `requirements.txt`는 `uv.lock`에서 만든 파일입니다(`pip install -r requirements.txt`). 의존성을 바꾸면 다시 만듭니다: `uv export --format requirements-txt --no-hashes -o requirements.txt`
 * 패키지로 설치하지 않습니다(`[tool.uv] package = false`). 스크립트는 저장소 루트에서 실행합니다.
+
+### 다른 PC로 이관 (빌드 + 테스트)
+`scripts/`의 PowerShell 스크립트로 환경 구성부터 검증까지 한 번에 합니다. Python은 **3.12.10**으로 고정되어 있습니다.
+```
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # 빌드: .venv 생성 (uv가 있으면 uv.lock, 없으면 pip + requirements.txt)
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pytest 81개 + 데모 2종(로컬, DDS)
+```
+* uv 없이 pip로만 구성하려면 `setup.ps1 -Pip`. Python 3.12.10을 py 런처나 PATH에서 찾고, 없으면 `-Python <python.exe 경로>`로 지정합니다.
+* **인터넷이 없는 PC**: 인터넷이 되는 PC에서 `scripts\download_wheels.ps1`로 `wheels\`에 패키지를 받아 저장소와 함께 옮긴 뒤,
+  대상 PC에서 `setup.ps1 -Pip -Wheelhouse wheels`를 실행합니다. Python 3.12.10 설치 파일은 따로 준비해야 합니다.
+  리눅스용은 `download_wheels.ps1 -Platform manylinux2014_x86_64`로 받습니다.
 
 ### 실시간 모니터링
 모든 라우팅 단계(PUB, MSG 전달, DDS 송/수신, 오류, 연결/구독)가 타임스탬프가 붙은 트레이스 이벤트로 기록됩니다.

@@ -2,6 +2,8 @@
 
 > 한국어(메인): [README.md](README.md)
 
+New here? Start with [docs/guide_en.md](docs/guide_en.md) (decisions, message flow, reading order, common tasks).
+
 This project is a Python CAL Server and CAL Client for the OMS Language-Agnostic CAL
 (OMSC-SPC-013 RevB, OWP 1.0). It carries the A-GRA 6.0a message set
 (`A-GRA_MessageDefinitions_v6_0_a.xsd`, schema version `006.0.ASK`). Two demo nodes exchange the
@@ -21,7 +23,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 
 ## Quick start
 ```
-uv sync                                      # create .venv (Python 3.12) with the versions pinned in uv.lock
+uv sync                                      # create .venv (Python 3.12.10) with the versions pinned in uv.lock
 uv run pytest                                # 81 tests, includes a 2-server DDS test
 uv run python tools/run_demo.py              # 1 server, local routing
 uv run python tools/run_demo.py --dds        # 2 servers bridged by DDS; prints the cross-server graph
@@ -31,14 +33,25 @@ uv run python tools/run_demo.py --dds --live # keep running and open the live mo
 ### Environment (uv)
 The project is managed with [uv](https://docs.astral.sh/uv/) so its packages never touch the
 system or other projects' Python environments.
-* `pyproject.toml` declares the dependencies (`dev` group: pytest), `.python-version` pins Python 3.12,
+* `pyproject.toml` declares the dependencies (`dev` group: pytest), `.python-version` pins Python 3.12.10,
   and `uv.lock` pins every package version. Commit changes to all three together.
-* `uv sync` creates `.venv/` inside the project, downloading Python 3.12 if needed. `uv run <cmd>`
+* `uv sync` creates `.venv/` inside the project, downloading Python 3.12.10 if needed. `uv run <cmd>`
   runs a command in that environment and re-syncs it first if the lock changed, so no activation is needed.
   (To use `python ...` directly, activate it: `.venv\Scripts\activate` on Windows, `source .venv/bin/activate` elsewhere.)
 * Add or upgrade a package: `uv add <pkg>` / `uv add --dev <pkg>` / `uv lock --upgrade-package <pkg>`.
 * `requirements.txt` is generated from `uv.lock` for pip users (`pip install -r requirements.txt`). Regenerate it after changing dependencies: `uv export --format requirements-txt --no-hashes -o requirements.txt`.
 * The project is not installed as a package (`[tool.uv] package = false`); scripts run from the repository root.
+
+### Moving to another machine (build + test)
+The PowerShell scripts in `scripts/` build and verify the environment in one go. Python is pinned to **3.12.10**.
+```
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # build: create .venv (uv.lock if uv is installed, else pip + requirements.txt)
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 81 pytest tests + both demos (local, DDS)
+```
+* `setup.ps1 -Pip` uses pip only. It looks for Python 3.12.10 through the py launcher or PATH; pass `-Python <path to python.exe>` otherwise.
+* **No internet on the target:** on a connected machine run `scripts\download_wheels.ps1` to fill `wheels\`, copy it with the
+  repository, then run `setup.ps1 -Pip -Wheelhouse wheels` on the target. Bring the Python 3.12.10 installer separately.
+  For Linux targets use `download_wheels.ps1 -Platform manylinux2014_x86_64`.
 
 ### Live monitoring
 Every routing step (PUB, MSG delivery, DDS out/in, errors, connect/subscribe) is recorded as a
