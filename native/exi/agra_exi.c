@@ -30,6 +30,9 @@
 #include "EXISerializer.h"
 #include "grammarGenerator.h"
 #include "stringManipulate.h"
+#include "ioUtil.h"
+#include "streamDecode.h"
+#include "streamEncode.h"
 
 #ifdef _WIN32
 #define AGRA_EXPORT __declspec(dllexport)
@@ -43,6 +46,7 @@
 #define AGRA_COOKIE 8  /* encode: "$EXI" cookie */
 #define AGRA_OOB 16    /* decode: options are out-of-band */
 #define AGRA_REQUIRE_STRICT 32 /* decode: reject streams that do not declare the strict option */
+#define AGRA_DTR 64    /* encode/decode: DateTimeTable DTR */
 
 #define MAX_SCHEMA_FILES 10
 #define IO_BUF 65536
@@ -122,6 +126,250 @@ static size_t sink_write(void* buf, size_t size, void* stream)
     struct sink* s = (struct sink*)stream;
     sink_put(s, (const char*)buf, size);
     return s->oom ? 0 : size;
+}
+
+/* ------------------------------------------------------------------ DateTimeTable DTR (ICD Table 8-31) */
+
+/*
+ * Every xsd:dateTime goes through a per-stream table. A value is coded as:
+ *   Boolean true,  n-bit index                                  repeat of a table entry
+ *   Boolean false, special year, n-bit index, non-matching parts partial match (see DT_* levels)
+ *   Boolean false, year, MonthDay, Time, fraction, zone          no match (EXI 7.1.8 except the year)
+ * n = ceil(log2(table size)). Years are Unsigned Integers: (y-2000)*2 for y >= 2000, otherwise
+ * |y-2000-6|*2+1, which leaves the magnitudes 1..5 with the low bit set as the special year values
+ * -1..-5. A partial match inherits the zone of the matched entry (the ICD lists no zone among the
+ * non-matching parts), so entries with another zone never match partially.
+ * Every value that is not an exact repeat is added to the table.
+ */
+enum { DT_NONE = 0, DT_YM = 1, DT_YMD = 2, DT_YMDH = 3, DT_YMDHM = 4, DT_YMDHMS = 5, DT_FULL = 6 };
+
+struct dt_table {
+    EXIPDateTime* e;
+    size_t n, cap;
+};
+
+#if defined(_MSC_VER)
+static __declspec(thread) struct dt_table* g_dt;
+#else
+static __thread struct dt_table* g_dt; /* set for the duration of one encode/decode call */
+#endif
+
+int agra_dt_active(void) { return g_dt != NULL; }
+
+static int dt_add(struct dt_table* t, const EXIPDateTime* v)
+{
+    if (t->n == t->cap) {
+        size_t cap = t->cap ? t->cap * 2 : 8;
+        EXIPDateTime* q = (EXIPDateTime*)realloc(t->e, cap * sizeof(*q));
+        if (!q) return -1;
+        t->e = q;
+        t->cap = cap;
+    }
+    t->e[t->n++] = *v;
+    return 0;
+}
+
+static int dt_has_tz(const EXIPDateTime* a) { return IS_PRESENT(a->presenceMask, TZONE_PRESENCE) ? 1 : 0; }
+static int dt_has_fr(const EXIPDateTime* a) { return IS_PRESENT(a->presenceMask, FRACT_PRESENCE) ? 1 : 0; }
+
+static int dt_level(const EXIPDateTime* a, const EXIPDateTime* b)
+{
+    const struct tm* x = &a->dateTime;
+    const struct tm* y = &b->dateTime;
+    int lvl;
+    if (dt_has_tz(a) != dt_has_tz(b) || (dt_has_tz(a) && a->TimeZone != b->TimeZone)) return DT_NONE;
+    if (x->tm_year != y->tm_year || x->tm_mon != y->tm_mon) return DT_NONE;
+    lvl = DT_YM;
+    if (x->tm_mday != y->tm_mday) return lvl;
+    lvl = DT_YMD;
+    if (x->tm_hour != y->tm_hour) return lvl;
+    lvl = DT_YMDH;
+    if (x->tm_min != y->tm_min) return lvl;
+    lvl = DT_YMDHM;
+    if (x->tm_sec != y->tm_sec) return lvl;
+    lvl = DT_YMDHMS;
+    if (dt_has_fr(a) != dt_has_fr(b)) return lvl;
+    if (dt_has_fr(a) && (a->fSecs.value != b->fSecs.value || a->fSecs.offset != b->fSecs.offset)) return lvl;
+    return DT_FULL;
+}
+
+static errorCode dt_put_fraction(EXIStream* strm, const EXIPDateTime* v)
+{
+    errorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;
+    UnsignedInteger rev = 0;
+    unsigned int tmp = v->fSecs.value;
+    int digits = 0;
+
+    if (!dt_has_fr(v))
+        return encodeBoolean(strm, FALSE);
+    for (; tmp != 0; tmp /= 10, digits++)
+        rev = rev * 10 + (tmp % 10);
+    for (; digits < v->fSecs.offset + 1; digits++)
+        rev *= 10;
+    TRY(encodeBoolean(strm, TRUE));
+    return encodeUnsignedInteger(strm, rev);
+}
+
+errorCode agra_dt_encode(EXIStream* strm, EXIPDateTime v)
+{
+    errorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;
+    struct dt_table* t = g_dt;
+    const struct tm* tm = &v.dateTime;
+    unsigned char bits = t->n ? getBitsNumber((uint64_t)(t->n - 1)) : 0;
+    size_t i, best = 0;
+    int level = DT_NONE;
+
+    for (i = 0; i < t->n && level != DT_FULL; i++) {
+        int l = dt_level(&v, &t->e[i]);
+        if (l > level) { level = l; best = i; }
+    }
+    if (level == DT_FULL) {
+        TRY(encodeBoolean(strm, TRUE));
+        return encodeNBitUnsignedInteger(strm, bits, (unsigned int)best);
+    }
+    TRY(encodeBoolean(strm, FALSE));
+    if (level != DT_NONE) {
+        /* special year -k: magnitude k, low bit set */
+        int k = DT_YMDHMS + 1 - level;
+        TRY(encodeUnsignedInteger(strm, (UnsignedInteger)k * 2 + 1));
+        TRY(encodeNBitUnsignedInteger(strm, bits, (unsigned int)best));
+        switch (level) {
+        case DT_YM:
+            TRY(encodeNBitUnsignedInteger(strm, 5, (unsigned int)tm->tm_mday));
+            /* fall through */
+        case DT_YMD:
+            TRY(encodeNBitUnsignedInteger(strm, 17, (unsigned int)((tm->tm_hour * 64 + tm->tm_min) * 64 + tm->tm_sec)));
+            break;
+        case DT_YMDH:
+            TRY(encodeNBitUnsignedInteger(strm, 12, (unsigned int)(tm->tm_min * 64 + tm->tm_sec)));
+            break;
+        case DT_YMDHM:
+            TRY(encodeNBitUnsignedInteger(strm, 6, (unsigned int)tm->tm_sec));
+            break;
+        default:
+            break;
+        }
+        TRY(dt_put_fraction(strm, &v));
+    } else {
+        int y = tm->tm_year + 1900;
+        UnsignedInteger coded = y >= 2000 ? (UnsignedInteger)(y - 2000) * 2 : (UnsignedInteger)(2006 - y) * 2 + 1;
+        TRY(encodeUnsignedInteger(strm, coded));
+        TRY(encodeNBitUnsignedInteger(strm, 9, (unsigned int)((tm->tm_mon + 1) * 32 + tm->tm_mday)));
+        TRY(encodeNBitUnsignedInteger(strm, 17, (unsigned int)((tm->tm_hour * 64 + tm->tm_min) * 64 + tm->tm_sec)));
+        TRY(dt_put_fraction(strm, &v));
+        if (dt_has_tz(&v)) {
+            TRY(encodeBoolean(strm, TRUE));
+            TRY(encodeNBitUnsignedInteger(strm, 11, (unsigned int)(v.TimeZone + 896)));
+        } else {
+            TRY(encodeBoolean(strm, FALSE));
+        }
+    }
+    return dt_add(t, &v) == 0 ? EXIP_OK : EXIP_MEMORY_ALLOCATION_ERROR;
+}
+
+static errorCode dt_get_fraction(EXIStream* strm, EXIPDateTime* v)
+{
+    errorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;
+    boolean present = FALSE;
+    UnsignedInteger rev = 0;
+    unsigned int value = 0;
+    int digits = 0;
+
+    v->presenceMask = (uint8_t)(v->presenceMask & ~FRACT_PRESENCE);
+    v->fSecs.value = 0;
+    v->fSecs.offset = 0;
+    TRY(decodeBoolean(strm, &present));
+    if (!present)
+        return EXIP_OK;
+    TRY(decodeUnsignedInteger(strm, &rev));
+    for (; rev != 0; rev /= 10, digits++) {
+        if (digits >= 9) return EXIP_INVALID_EXI_INPUT;
+        value = value * 10 + (unsigned int)(rev % 10);
+    }
+    if (digits == 0)
+        return EXIP_OK; /* a zero fraction carries no information */
+    v->fSecs.value = value;
+    v->fSecs.offset = (unsigned char)(digits - 1);
+    v->presenceMask |= FRACT_PRESENCE;
+    return EXIP_OK;
+}
+
+errorCode agra_dt_decode(EXIStream* strm, EXIPDateTime* v)
+{
+    errorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;
+    struct dt_table* t = g_dt;
+    unsigned char bits = t->n ? getBitsNumber((uint64_t)(t->n - 1)) : 0;
+    boolean repeated = FALSE;
+    unsigned int index = 0, bitsval = 0;
+    UnsignedInteger coded = 0;
+
+    memset(v, 0, sizeof(*v));
+    TRY(decodeBoolean(strm, &repeated));
+    if (repeated) {
+        if (t->n == 0) return EXIP_INVALID_EXI_INPUT;
+        TRY(decodeNBitUnsignedInteger(strm, bits, &index));
+        if (index >= t->n) return EXIP_INVALID_EXI_INPUT;
+        *v = t->e[index];
+        return EXIP_OK;
+    }
+    TRY(decodeUnsignedInteger(strm, &coded));
+    if ((coded & 1) && coded / 2 >= 1 && coded / 2 <= 5) {
+        int k = (int)(coded / 2);
+        if (t->n == 0) return EXIP_INVALID_EXI_INPUT;
+        TRY(decodeNBitUnsignedInteger(strm, bits, &index));
+        if (index >= t->n) return EXIP_INVALID_EXI_INPUT;
+        *v = t->e[index];
+        switch (k) {
+        case 5:
+            TRY(decodeNBitUnsignedInteger(strm, 5, &bitsval));
+            v->dateTime.tm_mday = (int)bitsval;
+            /* fall through */
+        case 4:
+            TRY(decodeNBitUnsignedInteger(strm, 17, &bitsval));
+            v->dateTime.tm_hour = (int)(bitsval / 4096);
+            v->dateTime.tm_min = (int)((bitsval / 64) % 64);
+            v->dateTime.tm_sec = (int)(bitsval % 64);
+            break;
+        case 3:
+            TRY(decodeNBitUnsignedInteger(strm, 12, &bitsval));
+            v->dateTime.tm_min = (int)(bitsval / 64);
+            v->dateTime.tm_sec = (int)(bitsval % 64);
+            break;
+        case 2:
+            TRY(decodeNBitUnsignedInteger(strm, 6, &bitsval));
+            v->dateTime.tm_sec = (int)bitsval;
+            break;
+        default:
+            break;
+        }
+        TRY(dt_get_fraction(strm, v));
+    } else {
+        boolean zone = FALSE;
+        UnsignedInteger mag = coded / 2;
+        if (mag > 1000000) return EXIP_INVALID_EXI_INPUT;
+        if (coded & 1) {
+            if (mag < 7) return EXIP_INVALID_EXI_INPUT; /* -6 is unused, -1..-5 handled above */
+            v->dateTime.tm_year = 2006 - (int)mag - 1900;
+        } else {
+            v->dateTime.tm_year = (int)mag + 2000 - 1900;
+        }
+        TRY(decodeNBitUnsignedInteger(strm, 9, &bitsval));
+        v->dateTime.tm_mon = (int)(bitsval / 32) - 1;
+        v->dateTime.tm_mday = (int)(bitsval % 32);
+        TRY(decodeNBitUnsignedInteger(strm, 17, &bitsval));
+        v->dateTime.tm_hour = (int)(bitsval / 4096);
+        v->dateTime.tm_min = (int)((bitsval / 64) % 64);
+        v->dateTime.tm_sec = (int)(bitsval % 64);
+        TRY(dt_get_fraction(strm, v));
+        TRY(decodeBoolean(strm, &zone));
+        if (zone) {
+            TRY(decodeNBitUnsignedInteger(strm, 11, &bitsval));
+            if (bitsval > 1851) return EXIP_INVALID_EXI_INPUT;
+            v->TimeZone = (int16_t)((int)bitsval - 896);
+            v->presenceMask |= TZONE_PRESENCE;
+        }
+    }
+    return dt_add(t, v) == 0 ? EXIP_OK : EXIP_MEMORY_ALLOCATION_ERROR;
 }
 
 /* ------------------------------------------------------------------ escaping */
@@ -760,6 +1008,7 @@ AGRA_EXPORT int agra_exi_encode(agra_exi* h, int flags, const char* events, size
 {
     struct err_buf e;
     struct sink s = {NULL, 0, 0, 0};
+    struct dt_table dt = {NULL, 0, 0};
     char* copy = (char*)malloc(n + 1);
     int rc;
 
@@ -769,7 +1018,10 @@ AGRA_EXPORT int agra_exi_encode(agra_exi* h, int flags, const char* events, size
     memcpy(copy, events, n);
     copy[n] = '\0';
     sink_put(&s, "", 0); /* never hand back NULL for an empty result */
+    if (flags & AGRA_DTR) g_dt = &dt;
     rc = encode_events(h ? &h->schema : NULL, flags, copy, &s, &e);
+    g_dt = NULL;
+    free(dt.e);
     free(copy);
     if (rc) { free(s.p); return rc; }
     *out = s.p; *out_len = s.n;
@@ -781,6 +1033,7 @@ AGRA_EXPORT int agra_exi_decode(agra_exi* h, int flags, const char* data, size_t
 {
     struct err_buf e;
     struct sink s = {NULL, 0, 0, 0};
+    struct dt_table dt = {NULL, 0, 0};
     char* copy = (char*)malloc(n + 1);
     int rc;
 
@@ -789,7 +1042,10 @@ AGRA_EXPORT int agra_exi_decode(agra_exi* h, int flags, const char* data, size_t
     if (!copy) { fail(&e, "out of memory"); return 1; }
     memcpy(copy, data, n);
     sink_put(&s, "", 0);
+    if (flags & AGRA_DTR) g_dt = &dt;
     rc = decode_stream(h ? &h->schema : NULL, flags, copy, n, &s, &e);
+    g_dt = NULL;
+    free(dt.e);
     free(copy);
     if (rc) { free(s.p); return rc; }
     *out = s.p; *out_len = s.n;

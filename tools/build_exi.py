@@ -119,6 +119,29 @@ PATCHES = [
         "\telse // local-name table miss\n\t{\n\t\tString copiedLN;\n",
         "\telse // local-name table miss\n\t{\n\t\tString copiedLN;\n" + REJECT_MISS,
     ),
+    # Hooks for the ICD Table 8-31 DateTimeTable DTR, implemented in native/exi/agra_exi.c.
+    (
+        "src/streamIO/src/streamEncode.c",
+        "errorCode encodeDateTimeValue(EXIStream* strm, EXIType dtType, EXIPDateTime dt_val)\n{\n"
+        "\terrorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;\n",
+        "int agra_dt_active(void); /* agra_lacal DTR hook */\nerrorCode agra_dt_encode(EXIStream* strm, EXIPDateTime v);\n"
+        "errorCode encodeDateTimeValue(EXIStream* strm, EXIType dtType, EXIPDateTime dt_val)\n{\n"
+        "\terrorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;\n\n"
+        "\tif(dtType == VALUE_TYPE_DATE_TIME && agra_dt_active())\n\t\treturn agra_dt_encode(strm, dt_val);\n",
+    ),
+    (
+        "src/streamIO/src/streamDecode.c",
+        'dt_val->presenceMask = 0;\n\n\tDEBUG_MSG(INFO, DEBUG_STREAM_IO, (">> (dateTime)"));\n',
+        'dt_val->presenceMask = 0;\n\n\tDEBUG_MSG(INFO, DEBUG_STREAM_IO, (">> (dateTime)"));\n\n'
+        "\tif(dtType == VALUE_TYPE_DATE_TIME && agra_dt_active()) /* agra_lacal DTR hook */\n"
+        "\t\treturn agra_dt_decode(strm, dt_val);\n",
+    ),
+    (
+        "src/streamIO/src/streamDecode.c",
+        "errorCode decodeDateTimeValue(EXIStream* strm, EXIType dtType, EXIPDateTime* dt_val)\n",
+        "int agra_dt_active(void); /* agra_lacal DTR hook */\nerrorCode agra_dt_decode(EXIStream* strm, EXIPDateTime* v);\n"
+        "errorCode decodeDateTimeValue(EXIStream* strm, EXIType dtType, EXIPDateTime* dt_val)\n",
+    ),
 ]
 
 
@@ -171,12 +194,12 @@ def compile_codec(cc: list[str]) -> Path:
 
 
 def encode_schemas() -> None:
-    from dms.exi import encode_schemaless, xsd_to_events
+    from dms.exi import encode_schemaless, grammar_xsd, xsd_to_events
 
     out = BUILD / "schema"
     out.mkdir(parents=True, exist_ok=True)
     for name in XSDS:
-        events = xsd_to_events((SCHEMA_DIR / name).read_bytes())
+        events = xsd_to_events(grammar_xsd((SCHEMA_DIR / name).read_bytes()))
         data = encode_schemaless(events)
         (out / f"{name}.exi").write_bytes(data)
         print(f"{name}: {len(events):,} B events -> {len(data):,} B EXI")

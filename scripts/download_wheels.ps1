@@ -3,8 +3,8 @@
   Download every package in requirements.txt as wheels, for installing on a machine without internet.
 
 .DESCRIPTION
-  Run on a machine with internet, copy the repository together with the wheel folder, then on the
-  target run: scripts\setup.ps1 -Pip -Wheelhouse wheels
+  Run on a machine with internet, copy the repository together with the wheel folder and third_party\
+  (the exip source, not in git), then on the target run: scripts\setup.ps1 -Pip -Wheelhouse wheels
   The Python 3.12.10 installer itself is not included; bring it separately.
 
 .EXAMPLE
@@ -30,3 +30,9 @@ if ($LASTEXITCODE -ne 0) { & $vpy -m ensurepip --upgrade | Out-Null }
     --platform $Platform --python-version 3.12 --implementation cp --abi cp312
 if ($LASTEXITCODE -ne 0) { throw "pip download failed" }
 Write-Host "Wheels for $Platform / CPython 3.12 are in $Dest\"
+
+if (-not (Test-Path "third_party\exip-0.5.4")) {
+    & $vpy tools/build_exi.py --fetch
+    if ($LASTEXITCODE -ne 0) { throw "exip download or build failed" }
+}
+Write-Host "Copy $Dest\ and third_party\ together with the repository."

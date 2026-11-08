@@ -9,7 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from lxml import etree
 
-from dms.exi import DEFAULT_LIB, DEFAULT_SCHEMAS, ExiCodec, ExiError, events_to_xml, xml_to_events
+from dms.exi import (DEFAULT_LIB, DEFAULT_SCHEMAS, SCALED_DECIMAL, ExiCodec, ExiError, events_to_xml, grammar_xsd,
+                     xml_to_events)
 from server.omsjson import OmsJsonCodec
 from tools.json_skeleton import SkeletonBuilder
 
@@ -119,3 +120,62 @@ def test_corrupted_streams_do_not_break_the_codec(oms, exi):
         except ExiError:
             pass
     assert [exi.decode(d) for d in bases] == expected
+
+
+def _with_datetimes(oms, values):
+    """MA_TxDataPayloadCommand whose two dateTime fields carry the given values."""
+    msg = SkeletonBuilder(oms).message("MA_TxDataPayloadCommand")
+    root = msg["MA_TxDataPayloadCommand"]
+    root["MessageHeader"]["Timestamp"], root["MessageData"]["Timestamp"] = values
+    return msg
+
+
+@needs_build
+@pytest.mark.parametrize("second", [
+    "2026-11-08T04:58:00.5Z",       # repeat
+    "2026-11-08T04:58:00.75Z",      # special year -1: fraction differs
+    "2026-11-08T04:58:17Z",         # -2: seconds differ
+    "2026-11-08T04:21:09.102Z",     # -3: minutes and seconds differ
+    "2026-11-08T23:01:02Z",         # -4: time differs
+    "2026-11-30T12:00:00.001Z",     # -5: day differs
+    "2026-01-08T04:58:00Z",         # no match, same year
+    "1999-12-31T23:59:59.999Z",     # year before 2000
+    "2000-01-01T00:00:00Z",         # first coded year
+])
+def test_datetime_table_round_trip(oms, exi, second):
+    msg = _with_datetimes(oms, ("2026-11-08T04:58:00.5Z", second))
+    _round_trip(oms, exi, msg)
+
+
+@needs_build
+def test_datetime_table_makes_repeats_smaller(oms, exi):
+    same = exi.encode(oms.to_xml_bytes(_with_datetimes(oms, ("2026-11-08T04:58:00.5Z", "2026-11-08T04:58:00.5Z"))))
+    other = exi.encode(oms.to_xml_bytes(_with_datetimes(oms, ("2026-11-08T04:58:00.5Z", "2025-03-01T10:11:12.5Z"))))
+    assert len(same) < len(other)
+
+
+def test_scaled_decimal_rounding():
+    xml = (b'<a xmlns="urn:x"><Latitude>0.123456789</Latitude><Altitude>1234.56</Altitude>'
+           b'<Yaw>1.005</Yaw><Heading><Value>1.239</Value></Heading><Value>1.239</Value>'
+           b'<Percent>5</Percent><Confidence>HIGH</Confidence><Azimuth>1.5E0</Azimuth></a>')
+    ev = xml_to_events(xml, precision=SCALED_DECIMAL).decode().splitlines()
+    texts = [line.split("\t")[1] for line in ev if line.startswith("CH")]
+    assert texts == ["0.1234567", "1234.5", "1.00", "1.23", "1.239", "5", "HIGH", "1.50"]
+
+
+def test_grammar_xsd_makes_uuid_a_string():
+    xsd = (b'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'
+           b'<xs:simpleType name="UniversallyUniqueIdentifierType"><xs:restriction base="xs:hexBinary">'
+           b'<xs:length value="16"/></xs:restriction></xs:simpleType></xs:schema>')
+    r = etree.fromstring(grammar_xsd(xsd))[0][0]
+    assert r.get("base") == "xs:string" and len(r) == 0
+
+
+@needs_build
+def test_repeated_uuid_is_compact(oms, exi):
+    msg = SkeletonBuilder(oms).message("MA_TxDataPayloadCommand")
+    root = msg["MA_TxDataPayloadCommand"]
+    root["MessageData"]["CommandID"]["UUID"] = root["MessageHeader"]["SystemID"]["UUID"]
+    repeated = len(exi.encode(oms.to_xml_bytes(msg)))
+    distinct = len(exi.encode(oms.to_xml_bytes(SkeletonBuilder(oms).message("MA_TxDataPayloadCommand"))))
+    assert repeated < distinct

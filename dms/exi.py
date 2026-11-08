@@ -5,13 +5,20 @@ exip has no XML parser, so this module turns XML into the line-based event strea
 
     uv run python tools/build_exi.py
 
-Table 8-31 settings applied by ExiCodec defaults: schema-informed, strict, no compression,
-no cookie, options in the header. Not yet applied: the UUID and ScaledDecimal datatype
-representation maps (DTR), because exip 0.5.4 does not implement DTR.
+Table 8-31 settings applied by ExiCodec defaults: schema-informed, strict, no compression, no cookie,
+options in the header, and these datatype representations:
+  UUID            UUID values use the EXI String representation, so they go through the string tables
+                  (the grammar XSD declares the type as xs:string, see grammar_xsd)
+  ScaledDecimal   the listed fields are rounded to their decimal precision before encoding
+  DateTimeTable   implemented in native/exi/agra_exi.c
+The header does not list these DTRs (exip cannot write a datatypeRepresentationMap and the ICD names no
+representation QNames), so both ends must agree out of band. The EXI state file for dictionary
+pre-population is not implemented; the ICD gives no file format.
 """
 import ctypes
 import os
 import threading
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from ctypes import POINTER, byref, c_char, c_char_p, c_int, c_size_t, c_void_p
 from pathlib import Path
 
@@ -25,6 +32,18 @@ DEFAULT_SCHEMAS = [
     BUILD / "schema" / "A-GRA_SecurityMarkings_v6_0_a.xsd.exi",
 ]
 XSI = "http://www.w3.org/2001/XMLSchema-instance"
+XSD = "http://www.w3.org/2001/XMLSchema"
+
+# ICD Table 8-31 ScaledDecimal DTR: decimal places by element name ("Parent/Element" narrows the match).
+_PRECISION_GROUPS = {
+    7: "Latitude Longitude",
+    6: "VnVn VnVe VeVe",
+    4: "NorthAcceleration EastAcceleration DownAcceleration YawRate PitchRate RollRate PnPn PnPe PePe PnVn PnVe PeVe",
+    2: "Yaw Pitch Roll Bearing BearingError MagneticHeading Azimuth AzimuthError Heading/Value Kollsman",
+    1: "Altitude NorthSpeed EastSpeed DownSpeed Confidence TrueAirspeed Fuel ProbabilityOfCorrectAssociation "
+       "IndicatedBaroAltitude PowerLevel Percent EstimatedPercentComplete TargetRange",
+}
+SCALED_DECIMAL = {name: places for places, names in _PRECISION_GROUPS.items() for name in names.split()}
 
 
 class ExiError(RuntimeError):
@@ -57,11 +76,25 @@ def _split(tag: str) -> tuple[str, str]:
     return "", tag
 
 
-def xml_to_events(xml: bytes, preserve_prefixes: bool = False) -> bytes:
+def _rounded(text: str, places: int) -> str:
+    """Cut a decimal or xs:double value to places decimals; integers and non-numeric values stay as they are.
+
+    Truncates toward zero so a value at a range limit (for example -pi) cannot leave its XSD range.
+    """
+    if not any(c in text for c in ".eE") or text.strip() in ("INF", "-INF", "NaN"):
+        return text
+    try:
+        return format(Decimal(text).quantize(Decimal(1).scaleb(-places), rounding=ROUND_DOWN), "f")
+    except InvalidOperation:  # not a number, or too many digits to quantize
+        return text
+
+
+def xml_to_events(xml: bytes, preserve_prefixes: bool = False, precision: dict[str, int] | None = None) -> bytes:
     """XML document -> agra_exi event lines.
 
     Attributes are sorted as EXI requires (xsi:type first, then by local name and URI). Text inside
-    elements that have child elements is dropped when it is only whitespace.
+    elements that have child elements is dropped when it is only whitespace. precision maps element
+    names to decimal places (see SCALED_DECIMAL).
     """
     parser = etree.XMLParser(remove_comments=True, remove_pis=True)
     root = etree.fromstring(xml, parser)
@@ -89,7 +122,15 @@ def xml_to_events(xml: bytes, preserve_prefixes: bool = False) -> bytes:
             out.append(f"AT\t{_esc(a_uri)}\t{_esc(a_local)}\t{_esc(value)}")
         children = [c for c in el if isinstance(c.tag, str)]
         if not children:
-            out.append(f"CH\t{_esc(el.text or '')}")
+            text = el.text or ""
+            if precision and text:
+                parent = el.getparent()
+                places = precision.get(local)
+                if parent is not None and places is None:
+                    places = precision.get(f"{_split(parent.tag)[1]}/{local}")
+                if places is not None:
+                    text = _rounded(text, places)
+            out.append(f"CH\t{_esc(text)}")
         else:
             if el.text and el.text.strip():
                 out.append(f"CH\t{_esc(el.text)}")
@@ -107,6 +148,20 @@ def xml_to_events(xml: bytes, preserve_prefixes: bool = False) -> bytes:
 def xsd_to_events(xsd: bytes) -> bytes:
     """XML Schema document -> events for the schema-less, Preserve.prefixes encoding exip expects."""
     return xml_to_events(xsd, preserve_prefixes=True)
+
+
+def grammar_xsd(xsd: bytes) -> bytes:
+    """XSD as given to the EXI grammar generator: the UUID type becomes xs:string (ICD UUID DTR).
+
+    Grammars do not depend on the value type, so this only selects the EXI String representation.
+    """
+    root = etree.fromstring(xsd)
+    for st in root.iterfind(f"{{{XSD}}}simpleType[@name='UniversallyUniqueIdentifierType']"):
+        restriction = st.find(f"{{{XSD}}}restriction")
+        restriction.set("base", "xs:string")
+        for facet in restriction.findall(f"{{{XSD}}}length"):
+            restriction.remove(facet)
+    return etree.tostring(root)
 
 
 def events_to_xml(events: bytes) -> bytes:
@@ -174,7 +229,7 @@ def events_to_xml(events: bytes) -> bytes:
 
 # ---------------------------------------------------------------- native library
 
-F_STRICT, F_PREFIXES, F_OPTIONS, F_COOKIE, F_OOB, F_REQUIRE_STRICT = 1, 2, 4, 8, 16, 32
+F_STRICT, F_PREFIXES, F_OPTIONS, F_COOKIE, F_OOB, F_REQUIRE_STRICT, F_DTR = 1, 2, 4, 8, 16, 32, 64
 _ERR_LEN = 1024
 _libs: dict[Path, ctypes.CDLL] = {}
 _libs_lock = threading.Lock()
@@ -227,14 +282,14 @@ def decode_schemaless(data: bytes, lib: Path | None = None) -> bytes:
 # ---------------------------------------------------------------- codec
 
 class ExiCodec:
-    """Schema-informed EXI encoder/decoder with the A-GRA Table 8-31 options (minus DTR).
+    """Schema-informed EXI encoder/decoder with the A-GRA Table 8-31 options.
 
     The grammars are built once here (about a second for the A-GRA XSDs); encode/decode are then
     cheap. Calls are serialized because exip changes the schema tables while a stream is open.
     """
 
     def __init__(self, lib: Path | None = None, schemas: list[Path] | None = None,
-                 strict: bool = True, options: bool = True, cookie: bool = False):
+                 strict: bool = True, options: bool = True, cookie: bool = False, dtr: bool = True):
         self._lib = _load(lib or DEFAULT_LIB)
         self._handle = None
         self._lock = threading.Lock()
@@ -251,6 +306,10 @@ class ExiCodec:
         self._handle = handle
         self._enc_flags = (F_STRICT if strict else 0) | (F_OPTIONS if options else 0) | (F_COOKIE if cookie else 0)
         self._dec_flags = (0 if options else F_OOB | (F_STRICT if strict else 0)) | (F_REQUIRE_STRICT if strict else 0)
+        self._precision = SCALED_DECIMAL if dtr else None
+        if dtr:
+            self._enc_flags |= F_DTR
+            self._dec_flags |= F_DTR
 
     def _run(self, fn, flags: int, data: bytes) -> bytes:
         with self._lock:
@@ -259,7 +318,7 @@ class ExiCodec:
             return _transform(self._lib, fn, self._handle, flags, data)
 
     def encode(self, xml: bytes) -> bytes:
-        return self._run(self._lib.agra_exi_encode, self._enc_flags, xml_to_events(xml))
+        return self._run(self._lib.agra_exi_encode, self._enc_flags, xml_to_events(xml, precision=self._precision))
 
     def decode(self, exi: bytes) -> bytes:
         """EXI -> XML. EXI has no integrity check: a corrupted stream may still decode, so validate the result."""

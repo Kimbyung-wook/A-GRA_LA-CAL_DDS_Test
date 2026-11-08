@@ -87,8 +87,9 @@ README의 "스키마", "다른 PC로 이관" 절을 따릅니다. 이관은 `scr
 주의: 서버가 서로 다른 호스트에 있으면 타임스탬프 비교에 시계 동기화(PTP 등)가 필요합니다. 같은 PC에서는 그대로 비교할 수 있습니다.
 
 ## 7. 남은 과제
-- EXI 페이로드(`encoding` 3)와 L1 DMS 게이트웨이(OMS JSON ⇄ `MA_DataPayloadWrapper`)
-- DDS-Security(mTLS)
+- 서버 간 `CalEnvelope`의 EXI 페이로드(`encoding` 3)
+- DMS 게이트웨이(`dms/gateway.py`)의 다른 EXI 구현·원본 IDL과의 상호운용 확인
+- DDS-Security(mTLS): 보안 플러그인이 포함된 Cyclone DDS 빌드 필요
 - 서버 간 Subscription Group 조정(현재는 서버마다 한 번씩 전달)
 - rqt_graph 스타일 그래프 웹 UI(데이터 계약은 [graph_api.md](graph_api.md)로 고정됨)
 - MMS 전체 목록 확장(SysML 모델이 저장소에 없어 ICD 시퀀스 표에서 골라 추가)

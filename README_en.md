@@ -24,7 +24,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 ## Quick start
 ```
 uv sync                                      # create .venv (Python 3.12.10) with the versions pinned in uv.lock
-uv run pytest                                # 93 tests, includes a 2-server DDS test and EXI round trips
+uv run pytest                                # 118 tests, includes 2-server DDS, EXI round trips and the DMS gateway
 uv run python tools/run_demo.py              # 1 server, local routing
 uv run python tools/run_demo.py --dds        # 2 servers bridged by DDS; prints the cross-server graph
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)
@@ -45,11 +45,12 @@ system or other projects' Python environments.
 ### Moving to another machine (build + test)
 The PowerShell scripts in `scripts/` build and verify the environment in one go. Python is pinned to **3.12.10**.
 ```
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # build: create .venv (uv.lock if uv is installed, else pip + requirements.txt)
-powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 93 pytest tests + both demos (local, DDS)
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # build: create .venv (uv.lock if uv is installed, else pip + requirements.txt) and the EXI codec
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 118 pytest tests + both demos (local, DDS)
 ```
+* The EXI codec is built from `third_party/exip-0.5.4`, downloaded from SourceForge if the folder is missing. `setup.ps1 -SkipExi` skips it when the gateway is not needed; the EXI and gateway tests are then skipped.
 * `setup.ps1 -Pip` uses pip only. It looks for Python 3.12.10 through the py launcher or PATH; pass `-Python <path to python.exe>` otherwise.
-* **No internet on the target:** on a connected machine run `scripts\download_wheels.ps1` to fill `wheels\`, copy it with the
+* **No internet on the target:** on a connected machine run `scripts\download_wheels.ps1` to fill `wheels\` and fetch exip into `third_party\`, copy both with the
   repository, then run `setup.ps1 -Pip -Wheelhouse wheels` on the target. Bring the Python 3.12.10 installer separately.
   For Linux targets use `download_wheels.ps1 -Platform manylinux2014_x86_64`.
 
@@ -78,21 +79,33 @@ timestamped trace event:
   Without options the script uses `../OpenArsenalGit/A-GRA_standard/Schema` if it exists. Otherwise it
   keeps the bundled schema and prints the commands above.
 
-### DMS over-the-air: IDL and EXI (trial stage)
-Building blocks for ICD 8.2.5 (DMS <-> DMS). Not wired into the server yet.
+### DMS over-the-air: gateway, IDL and EXI (trial stage)
+An implementation of ICD 8.2.5 (DMS <-> DMS). Run `nodes/node_dms.py` instead of `nodes/node_b.py` (the DMS mock) and MA commands go out over a real DDS hop.
+```
+uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address>]... [--transport udp|tcp]
+```
+* `dms/gateway.py`: on the CAL side it handles `MA_TxDataPayloadCommand` and `MA_MessagingSubscriptionSettingCommand` and publishes `MA_RxDataPayload`, command status and `MA_MessagingSubscriptionStatus` at 1 Hz.
+  Over the air it writes `MA_DataPayloadWrapper` (CDR, EXI payload) on the message-name topics and on `id_<SystemID>` topics (RELIABLE), with the SystemID as UserData on participants, writers and readers.
+  On receive it removes duplicates between the topic and SpecificDestination paths and drops expired messages, name mismatches and XSD violations.
+* Gateway limits: DDS-Security (mTLS) is not applied because the cyclonedds package in use ships no security plugins. Subscription filters (UCI Query), `CommandState` UPDATE/CANCEL and `MA_DataDisseminationPlanMT` are not implemented; such requests get REJECTED. Message-name topic delivery is confirmed only up to DDS retransmission, so it is reported as `SUCCESS_NO_EXPECTED_ACK`.
 * `idl/MA_DataPayloadWrapper.idl`: OMG IDL 4.2 with XTypes annotations. The ICD names only the type and
   `EncodedPayload`; the other members follow the XSD mapping `MA_TxDataPayloadCommandMT` -> `MA_RxDataPayloadMT`
   (table in the file header). Regenerate the Python bindings: `uv run python tools/gen_idl.py` -> `dms/generated/`
 * `dms/exi.py` + `native/exi/agra_exi.c`: schema-informed EXI codec on [exip](https://sourceforge.net/projects/exip/)
   0.5.4 (C), a 64-bit DLL called through ctypes. Applies these ICD Table 8-31 settings: schema-informed, strict, no compression,
-  no cookie, options in header. Grammars are built once when `ExiCodec` is created (about 2 s); a round trip then takes about 0.6 ms.
+  no cookie, options in header, and the UUID, ScaledDecimal and DateTimeTable DTRs. Grammars are built once when `ExiCodec` is created (about 2 s); a round trip then takes about 0.6 ms.
   ```
   uv run python tools/build_exi.py --fetch      # fetch exip into third_party/ (first time), build, make schema EXI
   ```
   The compiler is `zig cc` from the `ziglang` dev dependency (`--cc` overrides it). `third_party/` and `native/exi/build/` stay out of git.
   Bug fixes and input bounds checks for exip 0.5.4 are applied at build time from `PATCHES` in `tools/build_exi.py`.
-* Limits: exip does not implement DTR (datatype representation maps), so the Table 8-31 UUID and ScaledDecimal
-  DTRs are not applied. Interoperability with other EXI implementations is not verified yet. EXI has no integrity
+* The ICD does not define the DTRs in detail, so these are interpretations: UUID is an EXI String, ScaledDecimal is an EXI Float
+  truncated to the specified places. Truncation changes values (in the 860-message round trip 26 messages differ, only in
+  latitude, longitude and azimuth). `ExiCodec(dtr=False)` turns the DTRs off but departs from Table 8-31.
+  The header carries no datatypeRepresentationMap, so both ends must use the same settings. Dictionary pre-population is not
+  implemented because the ICD gives no format for it.
+* Limits: interoperability with other EXI implementations and with the original IDL is not verified (neither could be
+  obtained for comparison). EXI has no integrity
   check, so a corrupted stream can still decode: validate the result against the XSD. Non-strict streams and QNames
   outside the schema are rejected.
 
@@ -132,6 +145,7 @@ A-GRA L1 `MA_DataPayloadWrapper`.
 | `tests/test_session_certs.py` | One test per LACAL-000001..014 CERT behaviour |
 | `idl/`, `dms/`, `tools/gen_idl.py` | `MA_DataPayloadWrapper` IDL for the DMS over-the-air hop and its Cyclone Python bindings |
 | `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | Schema-informed EXI codec on exip (trial stage) |
+| `dms/gateway.py`, `nodes/node_dms.py` | LA-CAL <-> DDS over-the-air DMS gateway (trial stage) |
 
 ## Interpretations and known limits
 * **Field splitting:** OWP splits fields on spaces and tabs, but JSON can contain spaces. The last
@@ -139,8 +153,8 @@ A-GRA L1 `MA_DataPayloadWrapper`.
 * **INIT failures:** the server sends `-ERR` and then closes with code 1008 ("fail the connection").
 * **Subscription groups:** they are balanced per server. Groups whose members sit on different
   servers each receive the message once per server (cross-server coordination is future work).
-* **Payload encoding:** only OMS JSON is used. EXI (`encoding` 3) and DDS-Security (mTLS) are not
-  implemented yet.
+* **Payload encoding:** the server-to-server `CalEnvelope` uses only OMS JSON (`encoding` 3 is not implemented).
+  EXI is used only on the DMS gateway's over-the-air hop. DDS-Security (mTLS) is not implemented yet.
 * **Decimals:** `xs:decimal` values are mapped through Python floats. The A-GRA schema uses
   `double`/`int` types in practice.
 * **Windows:** the server uses the Selector event loop. The Proactor loop stops listening after a single

@@ -20,7 +20,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 ## 빠른 시작
 ```
 uv sync                                      # uv.lock에 고정된 버전으로 .venv(Python 3.12.10) 생성
-uv run pytest                                # 테스트 93개 (서버 2개 DDS 테스트, EXI 왕복 포함)
+uv run pytest                                # 테스트 118개 (서버 2개 DDS, EXI 왕복, DMS 게이트웨이 포함)
 uv run python tools/run_demo.py              # 서버 1개, 로컬 라우팅
 uv run python tools/run_demo.py --dds        # DDS로 연결된 서버 2개, 서버 간 병합 그래프 출력
 uv run python tools/run_demo.py --dds --live # 계속 실행하면서 실시간 모니터 열기 (Ctrl+C로 종료)
@@ -41,11 +41,12 @@ uv run python tools/run_demo.py --dds --live # 계속 실행하면서 실시간 
 ### 다른 PC로 이관 (빌드 + 테스트)
 `scripts/`의 PowerShell 스크립트로 환경 구성부터 검증까지 한 번에 합니다. Python은 **3.12.10**으로 고정되어 있습니다.
 ```
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # 빌드: .venv 생성 (uv가 있으면 uv.lock, 없으면 pip + requirements.txt)
-powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pytest 93개 + 데모 2종(로컬, DDS)
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # 빌드: .venv 생성 (uv가 있으면 uv.lock, 없으면 pip + requirements.txt) + EXI 코덱 빌드
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pytest 118개 + 데모 2종(로컬, DDS)
 ```
+* EXI 코덱은 `third_party/exip-0.5.4`로 빌드하며, 폴더가 없으면 SourceForge에서 받습니다. 게이트웨이가 필요 없으면 `setup.ps1 -SkipExi`로 건너뜁니다. 이때 EXI·게이트웨이 시험은 skip됩니다.
 * uv 없이 pip로만 구성하려면 `setup.ps1 -Pip`. Python 3.12.10을 py 런처나 PATH에서 찾고, 없으면 `-Python <python.exe 경로>`로 지정합니다.
-* **인터넷이 없는 PC**: 인터넷이 되는 PC에서 `scripts\download_wheels.ps1`로 `wheels\`에 패키지를 받아 저장소와 함께 옮긴 뒤,
+* **인터넷이 없는 PC**: 인터넷이 되는 PC에서 `scripts\download_wheels.ps1`로 `wheels\`에 패키지와 `third_party\`에 exip를 받아 저장소와 함께 옮긴 뒤,
   대상 PC에서 `setup.ps1 -Pip -Wheelhouse wheels`를 실행합니다. Python 3.12.10 설치 파일은 따로 준비해야 합니다.
   리눅스용은 `download_wheels.ps1 -Platform manylinux2014_x86_64`로 받습니다.
 
@@ -71,21 +72,30 @@ powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pyt
   옵션 없이 실행하면 `../OpenArsenalGit/A-GRA_standard/Schema`가 있을 때 그 경로를 씁니다. 없으면 포함된
   스키마를 그대로 두고 위 명령을 안내합니다.
 
-### DMS 무선 구간: IDL과 EXI (시험 단계)
-ICD §8.2.5(DMS ⇄ DMS)에 맞춘 부품입니다. 아직 서버에 연결하지 않았습니다.
+### DMS 무선 구간: 게이트웨이, IDL, EXI (시험 단계)
+ICD §8.2.5(DMS ⇄ DMS)에 맞춘 구현입니다. `nodes/node_b.py`(모의 DMS) 대신 `nodes/node_dms.py`를 실행하면 MA의 명령이 실제 DDS 구간으로 나갑니다.
+```
+uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <주소>]... [--transport udp|tcp]
+```
+* `dms/gateway.py`: CAL 쪽에서 `MA_TxDataPayloadCommand`, `MA_MessagingSubscriptionSettingCommand`를 처리하고 `MA_RxDataPayload`, 명령 상태, 1 Hz `MA_MessagingSubscriptionStatus`를 발행합니다.
+  무선 쪽은 메시지 이름 토픽과 `id_<SystemID>` 토픽(RELIABLE)에 `MA_DataPayloadWrapper`(CDR, EXI 페이로드)를 쓰고, Participant·Writer·Reader의 UserData에 SystemID를 넣습니다.
+  수신 시 토픽 경로와 SpecificDestination 경로의 중복을 제거하고, 만료·이름 불일치·XSD 위반 메시지는 버립니다.
+* 게이트웨이 제약: DDS-Security(mTLS)는 사용 중인 cyclonedds 패키지에 보안 플러그인이 없어 미적용입니다. 구독 필터(UCI Query), `CommandState` UPDATE/CANCEL, `MA_DataDisseminationPlanMT`는 미구현이며 요청하면 REJECTED로 응답합니다. 메시지 이름 토픽 전송은 DDS 재전송까지만 확인하므로 `SUCCESS_NO_EXPECTED_ACK`로 보고합니다.
 * `idl/MA_DataPayloadWrapper.idl`: OMG IDL 4.2 + XTypes 주석. ICD에는 이름과 `EncodedPayload`만 나오므로
   나머지 필드는 XSD의 `MA_TxDataPayloadCommandMT` → `MA_RxDataPayloadMT` 대응에서 정했습니다(파일 머리말 표).
   Python 바인딩 재생성: `uv run python tools/gen_idl.py` → `dms/generated/`
 * `dms/exi.py` + `native/exi/agra_exi.c`: [exip](https://sourceforge.net/projects/exip/) 0.5.4(C) 기반
   Schema-informed EXI 코덱(64비트 DLL을 ctypes로 호출). ICD 표 8-31 설정 중 Schema-informed, Strict, 압축 없음, Cookie 생략,
-  Options 포함을 적용했습니다. 문법은 `ExiCodec` 생성 시 한 번만 만듭니다(약 2초). 이후 왕복은 1건당 약 0.6 ms입니다.
+  Options 포함, UUID·ScaledDecimal·DateTimeTable DTR을 적용했습니다. 문법은 `ExiCodec` 생성 시 한 번만 만듭니다(약 2초). 이후 왕복은 1건당 약 0.6 ms입니다.
   ```
   uv run python tools/build_exi.py --fetch      # exip를 third_party/에 받고(최초 1회) 빌드 + 스키마 EXI 생성
   ```
   컴파일러는 개발 의존성 `ziglang`의 `zig cc`를 씁니다(`--cc`로 변경 가능). `third_party/`, `native/exi/build/`는 git에 넣지 않습니다.
   exip 0.5.4의 버그 수정과 입력 범위 검사는 `tools/build_exi.py`의 `PATCHES`로 빌드 때 적용합니다.
-* 제약: exip가 DTR(datatype representation map)을 구현하지 않아 표 8-31의 UUID·ScaledDecimal DTR은 미적용입니다.
-  다른 EXI 구현과의 상호운용은 아직 확인하지 않았습니다. EXI에는 무결성 검사가 없어 손상된 스트림도 복호될 수 있으므로
+* DTR은 ICD에 세부 정의가 없어 해석해 구현했습니다. UUID는 EXI String, ScaledDecimal은 지정 자릿수로 절삭한 EXI Float입니다.
+  절삭은 값을 바꿉니다(XSD 860종 왕복 중 26종에서 위도·경도·방위각만 차이). `ExiCodec(dtr=False)`로 끌 수 있지만 표 8-31과 달라집니다.
+  헤더에 datatypeRepresentationMap을 넣지 않으므로 양단이 같은 설정을 쓴다고 전제합니다. Dictionary pre-population은 ICD에 형식이 없어 미구현입니다.
+* 제약: 다른 EXI 구현 및 원본 IDL과의 상호운용은 확인하지 못했습니다(대조할 구현과 원본을 구하지 못함). EXI에는 무결성 검사가 없어 손상된 스트림도 복호될 수 있으므로
   복호 결과는 XSD로 검증해야 합니다. Strict가 아닌 스트림과 스키마에 없는 QName은 거부합니다.
 
 수동 실행(터미널 3개):
@@ -125,12 +135,13 @@ uv run python tools/lacal_cli.py graph            # node_a가 연결을 유지�
 | `tests/test_session_certs.py` | CERT LACAL-000001~014의 동작마다 테스트 하나씩 |
 | `idl/`, `dms/`, `tools/gen_idl.py` | DMS 무선 구간용 `MA_DataPayloadWrapper` IDL과 Cyclone Python 바인딩 |
 | `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | exip 기반 Schema-informed EXI 코덱(시험 단계) |
+| `dms/gateway.py`, `nodes/node_dms.py` | LA-CAL ⇄ DDS 무선 구간 DMS 게이트웨이(시험 단계) |
 
 ## 규격 해석과 알려진 제약
 * **필드 분리:** OWP는 공백과 탭으로 필드를 나누지만, JSON 안에도 공백이 들어갈 수 있습니다. 그래서 `INIT`, `PUB`, `MSG`의 마지막 필드는 "프레임의 나머지 전체"로 읽습니다.
 * **INIT 실패:** 서버는 `-ERR`를 보낸 뒤 종료 코드 1008로 연결을 닫습니다("fail the connection").
 * **Subscription Group:** 서버 단위로 분배합니다. 멤버가 여러 서버에 흩어져 있으면 서버마다 한 번씩 전달됩니다(서버 간 조정은 향후 과제).
-* **payload 인코딩:** OMS JSON만 사용합니다. EXI(`encoding` 3)와 DDS-Security(mTLS)는 아직 구현하지 않았습니다.
+* **payload 인코딩:** 서버 간 `CalEnvelope`는 OMS JSON만 사용합니다(`encoding` 3 미구현). EXI는 DMS 게이트웨이의 무선 구간에서만 씁니다. DDS-Security(mTLS)는 아직 구현하지 않았습니다.
 * **Decimal:** `xs:decimal` 값은 Python float로 변환합니다. A-GRA 스키마는 실제로 `double`/`int` 계열만 씁니다.
 * **Windows:** 서버는 Selector 이벤트 루프를 씁니다. 기본 Proactor 루프는 accept가 한 번만 중단돼도(WinError 64) 수신 대기를 멈춥니다.
 * **DDS 스레딩:** DDS reader는 listener 대신 WaitSet 스레드로 처리합니다. Python listener는 GIL과 Cyclone 내부 락 때문에 `DataWriter.write()`와 교착을 일으킵니다.

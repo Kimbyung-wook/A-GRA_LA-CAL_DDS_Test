@@ -87,8 +87,9 @@ without internet, bring the `wheels\` folder made by `scripts/download_wheels.ps
 Note: comparing timestamps across hosts needs clock synchronization (PTP or similar). On one machine they compare directly.
 
 ## 7. Open items
-- EXI payloads (`encoding` 3) and an L1 DMS gateway (OMS JSON ⇄ `MA_DataPayloadWrapper`)
-- DDS-Security (mTLS)
+- EXI payloads (`encoding` 3) in the server-to-server `CalEnvelope`
+- Interoperability of the DMS gateway (`dms/gateway.py`) with other EXI implementations and the original IDL
+- DDS-Security (mTLS): needs a Cyclone DDS build that includes the security plugins
 - Subscription Group coordination across servers (today each server delivers once)
 - rqt_graph-style web UI for the graph (the data contract is fixed in [graph_api_en.md](graph_api_en.md))
 - Extend to the full MMS (the SysML model is not in the repository; pick from the ICD sequence tables)

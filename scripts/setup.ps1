@@ -7,16 +7,20 @@
   Without uv, or with -Pip, a venv is created from a local Python 3.12.10 and
   requirements.txt is installed with pip. -Wheelhouse installs offline from a
   folder made by scripts/download_wheels.ps1.
+  The EXI codec for the DMS gateway is then built with zig cc. exip is taken from third_party/ and
+  downloaded only if it is missing and -Wheelhouse is not set. -SkipExi leaves the codec unbuilt.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Pip
   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -Pip -Wheelhouse wheels
+  powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -SkipExi
 #>
 param(
     [switch]$Pip,
     [string]$Wheelhouse = "",
-    [string]$Python = ""
+    [string]$Python = "",
+    [switch]$SkipExi
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -65,4 +69,19 @@ if ($uv -and -not $Pip -and -not $Wheelhouse) {
 
 $vpy = Join-Path $Root ".venv\Scripts\python.exe"
 Invoke-Checked $vpy @("-c", "import platform, cyclonedds, lxml, websockets, xmlschema, yaml; print('ok: Python', platform.python_version())")
+
+if ($SkipExi) {
+    Write-Host "== EXI codec skipped: the DMS gateway and its tests need tools/build_exi.py"
+} else {
+    $exiArgs = @("tools/build_exi.py")
+    if (-not (Test-Path "third_party\exip-0.5.4")) {
+        if ($Wheelhouse) {
+            throw "third_party\exip-0.5.4 not found. Copy third_party\ from the machine that ran download_wheels.ps1, or pass -SkipExi."
+        }
+        $exiArgs += "--fetch"
+    }
+    Write-Host "== EXI codec (exip + zig cc)"
+    Invoke-Checked $vpy $exiArgs
+    Invoke-Checked $vpy @("-c", "from dms.exi import ExiCodec; ExiCodec().close(); print('ok: EXI codec')")
+}
 Write-Host "Done. Next: powershell -ExecutionPolicy Bypass -File scripts\test.ps1"
