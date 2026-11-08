@@ -24,7 +24,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 ## Quick start
 ```
 uv sync                                      # create .venv (Python 3.12.10) with the versions pinned in uv.lock
-uv run pytest                                # 81 tests, includes a 2-server DDS test
+uv run pytest                                # 93 tests, includes a 2-server DDS test and EXI round trips
 uv run python tools/run_demo.py              # 1 server, local routing
 uv run python tools/run_demo.py --dds        # 2 servers bridged by DDS; prints the cross-server graph
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)
@@ -46,7 +46,7 @@ system or other projects' Python environments.
 The PowerShell scripts in `scripts/` build and verify the environment in one go. Python is pinned to **3.12.10**.
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # build: create .venv (uv.lock if uv is installed, else pip + requirements.txt)
-powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 81 pytest tests + both demos (local, DDS)
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 93 pytest tests + both demos (local, DDS)
 ```
 * `setup.ps1 -Pip` uses pip only. It looks for Python 3.12.10 through the py launcher or PATH; pass `-Python <path to python.exe>` otherwise.
 * **No internet on the target:** on a connected machine run `scripts\download_wheels.ps1` to fill `wheels\`, copy it with the
@@ -77,6 +77,24 @@ timestamped trace event:
   ```
   Without options the script uses `../OpenArsenalGit/A-GRA_standard/Schema` if it exists. Otherwise it
   keeps the bundled schema and prints the commands above.
+
+### DMS over-the-air: IDL and EXI (trial stage)
+Building blocks for ICD 8.2.5 (DMS <-> DMS). Not wired into the server yet.
+* `idl/MA_DataPayloadWrapper.idl`: OMG IDL 4.2 with XTypes annotations. The ICD names only the type and
+  `EncodedPayload`; the other members follow the XSD mapping `MA_TxDataPayloadCommandMT` -> `MA_RxDataPayloadMT`
+  (table in the file header). Regenerate the Python bindings: `uv run python tools/gen_idl.py` -> `dms/generated/`
+* `dms/exi.py` + `native/exi/agra_exi.c`: schema-informed EXI codec on [exip](https://sourceforge.net/projects/exip/)
+  0.5.4 (C), a 64-bit DLL called through ctypes. Applies these ICD Table 8-31 settings: schema-informed, strict, no compression,
+  no cookie, options in header. Grammars are built once when `ExiCodec` is created (about 2 s); a round trip then takes about 0.6 ms.
+  ```
+  uv run python tools/build_exi.py --fetch      # fetch exip into third_party/ (first time), build, make schema EXI
+  ```
+  The compiler is `zig cc` from the `ziglang` dev dependency (`--cc` overrides it). `third_party/` and `native/exi/build/` stay out of git.
+  Bug fixes and input bounds checks for exip 0.5.4 are applied at build time from `PATCHES` in `tools/build_exi.py`.
+* Limits: exip does not implement DTR (datatype representation maps), so the Table 8-31 UUID and ScaledDecimal
+  DTRs are not applied. Interoperability with other EXI implementations is not verified yet. EXI has no integrity
+  check, so a corrupted stream can still decode: validate the result against the XSD. Non-strict streams and QNames
+  outside the schema are rejected.
 
 Manual run (three terminals):
 ```
@@ -112,6 +130,8 @@ A-GRA L1 `MA_DataPayloadWrapper`.
 | `server/trace.py`, `server/monitor.html` | Trace events (`/trace`, `/trace/events`) and the live monitor page (`/monitor`) |
 | `tools/lacal_cli.py` | `graph`, `service list`, `topic list/info/hz/echo`, `events`, `trace`, `pub` |
 | `tests/test_session_certs.py` | One test per LACAL-000001..014 CERT behaviour |
+| `idl/`, `dms/`, `tools/gen_idl.py` | `MA_DataPayloadWrapper` IDL for the DMS over-the-air hop and its Cyclone Python bindings |
+| `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | Schema-informed EXI codec on exip (trial stage) |
 
 ## Interpretations and known limits
 * **Field splitting:** OWP splits fields on spaces and tabs, but JSON can contain spaces. The last

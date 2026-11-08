@@ -13,7 +13,7 @@ Set-Location $Root
 $vpy = Join-Path $Root ".venv\Scripts\python.exe"
 if (-not (Test-Path $vpy)) { throw ".venv not found. Run scripts\setup.ps1 first." }
 
-$steps = @(, @("pytest (81 tests, includes a 2-server DDS test)", @("-m", "pytest", "-q")))
+$steps = @(, @("pytest (93 tests, includes a 2-server DDS test)", @("-m", "pytest", "-q")))
 if (-not $SkipDemo) {
     $steps += , @("demo: 1 server, local routing", @("tools/run_demo.py", "--no-browser"))
     $steps += , @("demo: 2 servers bridged by Cyclone DDS", @("tools/run_demo.py", "--dds", "--no-browser"))

@@ -41,3 +41,4 @@ websockets==17.1
     # via agra-lacal
 xmlschema==4.3.2
     # via agra-lacal
+ziglang==0.17.1

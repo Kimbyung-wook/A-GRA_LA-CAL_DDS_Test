@@ -1,0 +1,78 @@
+// MA_DataPayloadWrapper.idl
+//
+// Over-the-air (DMS <-> DMS) wrapper for A-GRA 6.0a UCI messages, ICD 6.0a section 8.2.5.
+// OMG IDL 4.2 with DDS-XTypes 1.3 annotations; serialized as XCDR2 (CDR) per ICD 8.2.5.7.
+//
+// The ICD names this type and its EncodedPayload field but the IDL ships only with the
+// A-GRI DMS component, which is not available here. The remaining members are derived from
+// the XSD fields MA_TxDataPayloadCommandMT carries and MA_RxDataPayloadMT needs, so that a
+// receiving DMS can build MA_RxDataPayloadMT from one sample:
+//
+//   wrapper member              <- MA_TxDataPayloadCommandMT     -> MA_RxDataPayloadMT
+//   payload_id                     CommandID.UUID                   (receiver makes RxDataPayloadID)
+//   originator_id                  MessageHeader.SystemID           DataPayloadOriginatorID
+//   message_name                   root element of EncodedPayload   MessageType (UPPER_SNAKE of it)
+//   priority                       Priority                         Priority
+//   timestamp                      Timestamp                        Timestamp
+//   message_expiry                 MessageExpiry                    MessageExpiry
+//   destination_routing            DestinationRouting               DestinationRouting
+//   specific_destination_ids       SpecificDestinationID[]          SpecificDestinationID[]
+//   encoding, encoded_payload      EncodedPayload (XML -> EXI)      EncodedPayload (EXI -> XML)
+//
+// Topics (ICD 8.2.5, MA-L1-010/011): every topic uses this type. Pub/sub topics are named exactly
+// after message_name; SpecificDestination topics are "id_" + SystemID UUID in upper case with
+// "_" separators (RELIABLE QoS).
+
+module AGRA {
+module DMS {
+
+    // 128-bit UUID, network byte order (RFC 4122 field order).
+    typedef octet UUID[16];
+    typedef sequence<UUID> UUIDSeq;
+
+    // Same layout as DDS Time_t: seconds and nanoseconds since 1970-01-01T00:00:00Z.
+    @final
+    struct DateTime {
+        int64  sec;
+        uint32 nanosec;
+    };
+
+    // ComparableRankingType: lower Priority value is more important (UCI convention).
+    @final
+    struct ComparableRanking {
+        uint16 priority;
+        uint16 precedence_within_priority;
+    };
+
+    // Mirrors MA_DestinationHandlingEnum.
+    enum DestinationHandling {
+        SPECIFIC_DESTINATION_ONLY,
+        TOPIC_AND_SPECIFIC_DESTINATION
+    };
+
+    // Mirrors MA_CommCompressionTypeEnum (IER_DesiredService.CompressionType).
+    // NONE = UTF-8 XML as on the L1 boundary; EXI = ICD Table 8-31 settings (the default OTA).
+    enum PayloadEncoding {
+        NONE,
+        ARMOR,
+        EXI,
+        LZ77,
+        OTHER
+    };
+
+    @appendable
+    struct MA_DataPayloadWrapper {
+        UUID                payload_id;
+        UUID                originator_id;
+        string<128>         message_name;
+        ComparableRanking   priority;
+        DateTime            timestamp;
+        @optional DateTime  message_expiry;
+        DestinationHandling destination_routing;
+        UUIDSeq             specific_destination_ids;
+        PayloadEncoding     encoding;
+        sequence<octet>     encoded_payload;
+    };
+
+}; // module DMS
+}; // module AGRA

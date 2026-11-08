@@ -6,3 +6,9 @@ wheels/
 
 # Claude Code local instructions
 CLAUDE.md
+
+# Third-party sources (exip etc.), fetched locally
+third_party/
+
+# Native build output
+native/exi/build/

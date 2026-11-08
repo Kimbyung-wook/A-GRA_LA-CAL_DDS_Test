@@ -1,0 +1,203 @@
+"""Build the exip-based EXI codec (native/exi/agra_exi.c) and the schema EXI files it needs.
+
+    uv run python tools/build_exi.py [--fetch] [--cc "<compiler>"]
+
+Steps:
+  1. third_party/exip-0.5.4 must exist (--fetch downloads exip-0.5.4.zip from SourceForge).
+  2. Apply local fixes to exip (idempotent, see PATCHES).
+  3. Compile exip + agra_exi.c in one compiler call -> native/exi/build/agra_exi.dll (.so elsewhere).
+  4. Encode the A-GRA XSD files as schema-less EXI with Preserve.prefixes
+     -> native/exi/build/schema/*.xsd.exi (exip only reads XML Schemas in that form).
+
+The default compiler is "zig cc" from the ziglang dev dependency, which matches the 64-bit Python
+without any system install. --cc takes any gcc-compatible driver for the same architecture.
+"""
+import argparse
+import io
+import os
+import shlex
+import subprocess
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+EXIP_VERSION = "0.5.4"
+EXIP_URL = f"https://sourceforge.net/projects/exip/files/exip-{EXIP_VERSION}.zip/download"
+THIRD = ROOT / "third_party"
+EXIP = THIRD / f"exip-{EXIP_VERSION}"
+NATIVE = ROOT / "native" / "exi"
+BUILD = NATIVE / "build"
+SCHEMA_DIR = ROOT / "schema"
+XSDS = ["A-GRA_MessageDefinitions_v6_0_a.xsd", "A-GRA_SecurityMarkings_v6_0_a.xsd"]
+
+# Inserted at string-table miss paths, see PATCHES.
+REJECT_MISS = (
+    "\t\tif(WITH_STRICT(strm->header.opts.enumOpt) && strm->schema->staticGrCount > SIMPLE_TYPE_COUNT)"
+    " /* agra_lacal fix */\n\t\t\treturn EXIP_INVALID_EXI_INPUT;\n"
+)
+
+# (file, original, replacement): fixes for exip 0.5.4 bugs found while testing.
+PATCHES = [
+    # Fractional seconds: zeros between non-zero digits were dropped on decode (".102" -> ".012").
+    (
+        "src/streamIO/src/streamDecode.c",
+        "\t\t\t\tif(tmp != 0)\n\t\t\t\t{\n\t\t\t\t\tdt_val->fSecs.value = dt_val->fSecs.value*10 + tmp;",
+        "\t\t\t\tif(tmp != 0 || dt_val->fSecs.value != 0) /* agra_lacal fix: keep inner zeros */\n"
+        "\t\t\t\t{\n\t\t\t\t\tdt_val->fSecs.value = dt_val->fSecs.value*10 + tmp;",
+    ),
+    # xs:whiteSpace facets (29 in A-GRA 6.0a) made grammar generation fail. EXI grammars and datatype
+    # representations do not depend on whiteSpace, so ignore it as exip already does for xs:pattern.
+    (
+        "src/grammarGen/src/treeTableToGrammars.c",
+        "\t\t\tSET_TYPE_FACET(newSimpleType.content, TYPE_FACET_WHITE_SPACE);\n\t\t\treturn EXIP_NOT_IMPLEMENTED_YET;",
+        "\t\t\tSET_TYPE_FACET(newSimpleType.content, TYPE_FACET_WHITE_SPACE);\n"
+        "\t\t\t/* agra_lacal fix: whiteSpace does not affect EXI grammars; ignored like pattern */",
+    ),
+    # Heap overrun: the enumeration index advanced on every facet (e.g. xs:whiteSpace), not only on
+    # xs:enumeration, so the last value was written past the end of the values array.
+    (
+        "src/grammarGen/src/treeTableToGrammars.c",
+        "\t\t\t\t}\n\t\t\t}\n\t\t\tenumEntry = enumEntry->next;\n\t\t\tenumIter++;\n\t\t}",
+        "\t\t\t\t}\n\t\t\t\tenumIter++; /* agra_lacal fix: count enumeration facets only */\n\t\t\t}\n"
+        "\t\t\tenumEntry = enumEntry->next;\n\t\t}",
+    ),
+    # exip trusts table indices read from the stream. DMS decodes data received over the air inside
+    # the Python process, so out-of-range indices must be errors, not out-of-bounds reads.
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "&indx));\n\t\t\t\tvalue = ((String*) eDefFound->values)[indx];",
+        "&indx));\n\t\t\t\tif(indx >= eDefFound->count) /* agra_lacal fix: bounds check */\n"
+        "\t\t\t\t\treturn EXIP_INVALID_EXI_INPUT;\n\t\t\t\tvalue = ((String*) eDefFound->values)[indx];",
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "\t\tassert(vxTable);\n\t\tvxBits = getBitsNumber(vxTable->count - 1);\n"
+        "\t\tTRY(decodeNBitUnsignedInteger(strm, vxBits, &vxEntryId));\n",
+        "\t\tif(vxTable == NULL || vxTable->count == 0) /* agra_lacal fix: bounds check */\n"
+        "\t\t\treturn EXIP_INVALID_EXI_INPUT;\n\t\tvxBits = getBitsNumber(vxTable->count - 1);\n"
+        "\t\tTRY(decodeNBitUnsignedInteger(strm, vxBits, &vxEntryId));\n"
+        "\t\tif(vxEntryId >= vxTable->count)\n\t\t\treturn EXIP_INVALID_EXI_INPUT;\n",
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "\t\tvalueBits = getBitsNumber(strm->valueTable.count - 1);\n"
+        "\t\tTRY(decodeNBitUnsignedInteger(strm, valueBits, &valueEntryID));\n",
+        "\t\tif(strm->valueTable.count == 0) /* agra_lacal fix: bounds check */\n"
+        "\t\t\treturn EXIP_INVALID_EXI_INPUT;\n\t\tvalueBits = getBitsNumber(strm->valueTable.count - 1);\n"
+        "\t\tTRY(decodeNBitUnsignedInteger(strm, valueBits, &valueEntryID));\n"
+        "\t\tif(valueEntryID >= strm->valueTable.count)\n\t\t\treturn EXIP_INVALID_EXI_INPUT;\n",
+    ),
+    # A string-table miss adds entries to the shared schema tables, and restoring them after the stream
+    # is unreliable (heap corruption under fuzzing). Every QName in a strict schema-informed A-GRA
+    # stream is already in the tables, so a miss there is invalid input.
+    (
+        "src/contentIO/src/bodyDecode.c",
+        '\t\tDEBUG_MSG(INFO, DEBUG_CONTENT_IO, (">URI miss\\n"));\n',
+        '\t\tDEBUG_MSG(INFO, DEBUG_CONTENT_IO, (">URI miss\\n"));\n' + REJECT_MISS,
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        '\t\tDEBUG_MSG(INFO, DEBUG_CONTENT_IO, (">local-name table miss\\n"));\n',
+        '\t\tDEBUG_MSG(INFO, DEBUG_CONTENT_IO, (">local-name table miss\\n"));\n' + REJECT_MISS,
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        '\t\tDEBUG_MSG(INFO, DEBUG_CONTENT_IO, (">Prefix miss\\n"));\n',
+        '\t\tDEBUG_MSG(INFO, DEBUG_CONTENT_IO, (">Prefix miss\\n"));\n' + REJECT_MISS,
+    ),
+    (
+        "src/contentIO/src/bodyEncode.c",
+        "\telse  // uri miss\n\t{\n\t\tString copiedURI;\n",
+        "\telse  // uri miss\n\t{\n\t\tString copiedURI;\n" + REJECT_MISS,
+    ),
+    (
+        "src/contentIO/src/bodyEncode.c",
+        "\telse // local-name table miss\n\t{\n\t\tString copiedLN;\n",
+        "\telse // local-name table miss\n\t{\n\t\tString copiedLN;\n" + REJECT_MISS,
+    ),
+]
+
+
+def fetch() -> None:
+    THIRD.mkdir(exist_ok=True)
+    print(f"downloading {EXIP_URL}")
+    with urllib.request.urlopen(EXIP_URL) as r:
+        data = r.read()
+    zipfile.ZipFile(io.BytesIO(data)).extractall(THIRD)
+
+
+def apply_patches() -> None:
+    for rel, old, new in PATCHES:
+        p = EXIP / rel
+        text = p.read_text(encoding="latin-1")
+        if new in text:
+            continue
+        if old not in text:
+            raise SystemExit(f"patch target not found in {rel}; exip version mismatch?")
+        p.write_text(text.replace(old, new, 1), encoding="latin-1", newline="")
+        print(f"patched {rel}")
+
+
+def compile_codec(cc: list[str]) -> Path:
+    src = EXIP / "src"
+    sources = []
+    for mod in ["common", "contentIO", "grammar", "grammarGen", "streamIO", "stringTables"]:
+        sources += sorted((src / mod / "src").glob("*.c"))
+    sources += sorted((src / "grammarGen" / "xmlSchema").glob("*.c"))
+    sources.append(NATIVE / "agra_exi.c")
+    includes = [src / m / "include" for m in ["common", "contentIO", "grammar", "grammarGen", "streamIO", "stringTables"]]
+    BUILD.mkdir(parents=True, exist_ok=True)
+    # In-process build: exip's debug mode prints errors and keeps assert() on, which would abort Python.
+    config = BUILD / "config"
+    config.mkdir(exist_ok=True)
+    text = (EXIP / "build" / "gcc" / "pc" / "exipConfig.h").read_text(encoding="latin-1")
+    debug_on = "#define EXIP_DEBUG  \t   ON"
+    if debug_on not in text:
+        raise SystemExit("EXIP_DEBUG setting not found in exipConfig.h")
+    # exip only gets <stdio.h> through its debug header, yet treeTableBuild.c always calls sprintf.
+    text = "#include <stdio.h>\n" + text.replace(debug_on, "#define EXIP_DEBUG  \t   OFF")
+    (config / "exipConfig.h").write_text(text, encoding="latin-1")
+    includes += [EXIP / "include", config]
+    lib = BUILD / ("agra_exi.dll" if os.name == "nt" else "libagra_exi.so")
+    cmd = [*cc, "-shared", "-O2", "-fno-sanitize=undefined", "-DGRAMMAR_GEN_SCHEMA", "-w",
+           *[f"-I{i}" for i in includes], *map(str, sources), "-o", str(lib)]
+    print(f"compiling {len(sources)} files with {' '.join(cc)}")
+    subprocess.run(cmd, check=True)
+    return lib
+
+
+def encode_schemas() -> None:
+    from dms.exi import encode_schemaless, xsd_to_events
+
+    out = BUILD / "schema"
+    out.mkdir(parents=True, exist_ok=True)
+    for name in XSDS:
+        events = xsd_to_events((SCHEMA_DIR / name).read_bytes())
+        data = encode_schemaless(events)
+        (out / f"{name}.exi").write_bytes(data)
+        print(f"{name}: {len(events):,} B events -> {len(data):,} B EXI")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--fetch", action="store_true", help="download exip if third_party/ has no copy")
+    ap.add_argument("--cc", default=os.environ.get("CC"), help="C compiler command (default: zig cc from ziglang)")
+    a = ap.parse_args()
+    if not EXIP.exists():
+        if not a.fetch:
+            raise SystemExit(f"{EXIP} not found; run with --fetch or unpack exip-{EXIP_VERSION}.zip into third_party/")
+        fetch()
+    apply_patches()
+    cc = shlex.split(a.cc) if a.cc else [sys.executable, "-m", "ziglang", "cc"]
+    lib = compile_codec(cc)
+    encode_schemas()
+    print(f"done: {lib.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -20,7 +20,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 ## 빠른 시작
 ```
 uv sync                                      # uv.lock에 고정된 버전으로 .venv(Python 3.12.10) 생성
-uv run pytest                                # 테스트 81개 (서버 2개 DDS 테스트 포함)
+uv run pytest                                # 테스트 93개 (서버 2개 DDS 테스트, EXI 왕복 포함)
 uv run python tools/run_demo.py              # 서버 1개, 로컬 라우팅
 uv run python tools/run_demo.py --dds        # DDS로 연결된 서버 2개, 서버 간 병합 그래프 출력
 uv run python tools/run_demo.py --dds --live # 계속 실행하면서 실시간 모니터 열기 (Ctrl+C로 종료)
@@ -42,7 +42,7 @@ uv run python tools/run_demo.py --dds --live # 계속 실행하면서 실시간 
 `scripts/`의 PowerShell 스크립트로 환경 구성부터 검증까지 한 번에 합니다. Python은 **3.12.10**으로 고정되어 있습니다.
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # 빌드: .venv 생성 (uv가 있으면 uv.lock, 없으면 pip + requirements.txt)
-powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pytest 81개 + 데모 2종(로컬, DDS)
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pytest 93개 + 데모 2종(로컬, DDS)
 ```
 * uv 없이 pip로만 구성하려면 `setup.ps1 -Pip`. Python 3.12.10을 py 런처나 PATH에서 찾고, 없으면 `-Python <python.exe 경로>`로 지정합니다.
 * **인터넷이 없는 PC**: 인터넷이 되는 PC에서 `scripts\download_wheels.ps1`로 `wheels\`에 패키지를 받아 저장소와 함께 옮긴 뒤,
@@ -70,6 +70,23 @@ powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pyt
   ```
   옵션 없이 실행하면 `../OpenArsenalGit/A-GRA_standard/Schema`가 있을 때 그 경로를 씁니다. 없으면 포함된
   스키마를 그대로 두고 위 명령을 안내합니다.
+
+### DMS 무선 구간: IDL과 EXI (시험 단계)
+ICD §8.2.5(DMS ⇄ DMS)에 맞춘 부품입니다. 아직 서버에 연결하지 않았습니다.
+* `idl/MA_DataPayloadWrapper.idl`: OMG IDL 4.2 + XTypes 주석. ICD에는 이름과 `EncodedPayload`만 나오므로
+  나머지 필드는 XSD의 `MA_TxDataPayloadCommandMT` → `MA_RxDataPayloadMT` 대응에서 정했습니다(파일 머리말 표).
+  Python 바인딩 재생성: `uv run python tools/gen_idl.py` → `dms/generated/`
+* `dms/exi.py` + `native/exi/agra_exi.c`: [exip](https://sourceforge.net/projects/exip/) 0.5.4(C) 기반
+  Schema-informed EXI 코덱(64비트 DLL을 ctypes로 호출). ICD 표 8-31 설정 중 Schema-informed, Strict, 압축 없음, Cookie 생략,
+  Options 포함을 적용했습니다. 문법은 `ExiCodec` 생성 시 한 번만 만듭니다(약 2초). 이후 왕복은 1건당 약 0.6 ms입니다.
+  ```
+  uv run python tools/build_exi.py --fetch      # exip를 third_party/에 받고(최초 1회) 빌드 + 스키마 EXI 생성
+  ```
+  컴파일러는 개발 의존성 `ziglang`의 `zig cc`를 씁니다(`--cc`로 변경 가능). `third_party/`, `native/exi/build/`는 git에 넣지 않습니다.
+  exip 0.5.4의 버그 수정과 입력 범위 검사는 `tools/build_exi.py`의 `PATCHES`로 빌드 때 적용합니다.
+* 제약: exip가 DTR(datatype representation map)을 구현하지 않아 표 8-31의 UUID·ScaledDecimal DTR은 미적용입니다.
+  다른 EXI 구현과의 상호운용은 아직 확인하지 않았습니다. EXI에는 무결성 검사가 없어 손상된 스트림도 복호될 수 있으므로
+  복호 결과는 XSD로 검증해야 합니다. Strict가 아닌 스트림과 스키마에 없는 QName은 거부합니다.
 
 수동 실행(터미널 3개):
 ```
@@ -106,6 +123,8 @@ uv run python tools/lacal_cli.py graph            # node_a가 연결을 유지�
 | `server/trace.py`, `server/monitor.html` | 트레이스 이벤트(`/trace`, `/trace/events`)와 실시간 모니터 페이지(`/monitor`) |
 | `tools/lacal_cli.py` | `graph`, `service list`, `topic list/info/hz/echo`, `events`, `trace`, `pub` |
 | `tests/test_session_certs.py` | CERT LACAL-000001~014의 동작마다 테스트 하나씩 |
+| `idl/`, `dms/`, `tools/gen_idl.py` | DMS 무선 구간용 `MA_DataPayloadWrapper` IDL과 Cyclone Python 바인딩 |
+| `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | exip 기반 Schema-informed EXI 코덱(시험 단계) |
 
 ## 규격 해석과 알려진 제약
 * **필드 분리:** OWP는 공백과 탭으로 필드를 나누지만, JSON 안에도 공백이 들어갈 수 있습니다. 그래서 `INIT`, `PUB`, `MSG`의 마지막 필드는 "프레임의 나머지 전체"로 읽습니다.
