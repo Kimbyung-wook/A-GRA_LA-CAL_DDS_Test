@@ -117,8 +117,10 @@ def test_corrupted_streams_do_not_break_the_codec(oms, exi):
             d = d[:2] + bytearray(rng.randbytes(rng.randint(0, 200)))
         try:
             exi.decode(bytes(d))
-        except ExiError:
-            pass
+        except ExiError as e:
+            # Lengths read from corrupted input must be rejected before malloc: a granted multi-GB
+            # allocation leaked and later broke grammar generation in the same process.
+            assert "exip error 6)" not in str(e), f"allocation sized from corrupted input: {e}"
     assert [exi.decode(d) for d in bases] == expected
 
 

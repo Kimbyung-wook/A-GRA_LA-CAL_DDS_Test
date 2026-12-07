@@ -91,6 +91,60 @@ PATCHES = [
         "\t\tTRY(decodeNBitUnsignedInteger(strm, valueBits, &valueEntryID));\n"
         "\t\tif(valueEntryID >= strm->valueTable.count)\n\t\t\treturn EXIP_INVALID_EXI_INPUT;\n",
     ),
+    # String and binary lengths read from the stream went straight to malloc. Corrupted input asked for
+    # tens of GB; Windows often grants that as committed memory, and decodeStringValue leaked it when the
+    # following read failed, so a fuzzed process ran out of commit and later grammar generation failed with
+    # EXIP_MEMORY_ALLOCATION_ERROR. Every character or byte takes at least one byte of the stream, so a
+    # length above the unread part of a fully buffered stream is invalid input.
+    (
+        "src/streamIO/include/streamDecode.h",
+        "errorCode decodeBinary(EXIStream* strm, char** binary_val, Index* nbytes);",
+        "errorCode decodeBinary(EXIStream* strm, char** binary_val, Index* nbytes);\n\n"
+        "/* agra_lacal fix: EXIP_INVALID_EXI_INPUT if len bytes cannot follow in a fully buffered stream */\n"
+        "errorCode agra_check_len(EXIStream* strm, UnsignedInteger len);",
+    ),
+    (
+        "src/streamIO/src/streamDecode.c",
+        "errorCode decodeBoolean(EXIStream* strm, boolean* bool_val)\n",
+        "errorCode agra_check_len(EXIStream* strm, UnsignedInteger len) /* agra_lacal fix */\n{\n"
+        "\tif(strm->buffer.ioStrm.readWriteToStream != NULL)\n\t\treturn EXIP_OK;\n"
+        "\tif(strm->context.bufferIndx > strm->buffer.bufContent ||\n"
+        "\t   len > (UnsignedInteger) (strm->buffer.bufContent - strm->context.bufferIndx))\n"
+        "\t\treturn EXIP_INVALID_EXI_INPUT;\n\treturn EXIP_OK;\n}\n\n"
+        "errorCode decodeBoolean(EXIStream* strm, boolean* bool_val)\n",
+    ),
+    (
+        "src/streamIO/src/streamDecode.c",
+        "\tTRY(decodeUnsignedInteger(strm, &string_length));\n\tTRY(allocateStringMemoryManaged(",
+        "\tTRY(decodeUnsignedInteger(strm, &string_length));\n"
+        "\tTRY(agra_check_len(strm, string_length)); /* agra_lacal fix */\n\tTRY(allocateStringMemoryManaged(",
+    ),
+    (
+        "src/streamIO/src/streamDecode.c",
+        "\t*nbytes = (Index) length;\n\t(*binary_val) = (char*) EXIP_MALLOC(length);",
+        "\tTRY(agra_check_len(strm, length)); /* agra_lacal fix */\n"
+        "\t*nbytes = (Index) length;\n\t(*binary_val) = (char*) EXIP_MALLOC(length);",
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "\t\tTRY(allocateStringMemoryManaged(&(lnStr.str),(Index) (tmpVar - 1), &strm->memList));",
+        "\t\tTRY(agra_check_len(strm, tmpVar - 1)); /* agra_lacal fix */\n"
+        "\t\tTRY(allocateStringMemoryManaged(&(lnStr.str),(Index) (tmpVar - 1), &strm->memList));",
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "\t\tTRY(allocateStringMemory(&value->str, vStrLen));\n\t\tTRY(decodeStringOnly(strm, vStrLen, value));\n",
+        "\t\tTRY(agra_check_len(strm, vStrLen)); /* agra_lacal fix: bound and free on error */\n"
+        "\t\tTRY(allocateStringMemory(&value->str, vStrLen));\n"
+        "\t\tTRY_CATCH(decodeStringOnly(strm, vStrLen, value), EXIP_MFREE(value->str));\n",
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "\t\t\t\tTRY(handler->stringData(value, app_data));\n\t\t\t}\n\n\t\t\tif(freeable)",
+        "\t\t\t\t/* agra_lacal fix: free the value when the handler fails */\n"
+        "\t\t\t\tTRY_CATCH(handler->stringData(value, app_data), if(freeable) EXIP_MFREE(value.str));\n"
+        "\t\t\t}\n\n\t\t\tif(freeable)",
+    ),
     # A string-table miss adds entries to the shared schema tables, and restoring them after the stream
     # is unreliable (heap corruption under fuzzing). Every QName in a strict schema-informed A-GRA
     # stream is already in the tables, so a miss there is invalid input.
