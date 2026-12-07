@@ -1,0 +1,4 @@
+Loading config: ../config/la_cal_harness.yaml
+  Config OK: 1 service(s), 2 topic(s)
+Running preflight against: ws://127.0.0.1:8765
+Preflight passed: connection and INIT handshake successful.

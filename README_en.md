@@ -154,6 +154,7 @@ A-GRA L1 `MA_DataPayloadWrapper`.
 | `server/trace.py`, `server/monitor.html` | Trace events (`/trace`, `/trace/events`) and the live monitor page (`/monitor`) |
 | `tools/lacal_cli.py` | `graph`, `service list`, `topic list/info/hz/echo`, `events`, `trace`, `pub` |
 | `tests/test_session_certs.py` | One test per LACAL-000001..014 CERT behaviour |
+| `docs/compliance_en.md`, `docs/compliance/` | LA-CAL conformance statement (CERT traceability) and official harness evidence |
 | `idl/`, `dms/`, `tools/gen_idl.py` | `MA_DataPayloadWrapper` IDL for the DMS over-the-air hop and its Cyclone Python bindings |
 | `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | Schema-informed EXI codec on exip (trial stage) |
 | `dms/gateway.py`, `nodes/node_dms.py` | LA-CAL <-> DDS over-the-air DMS gateway (trial stage) |

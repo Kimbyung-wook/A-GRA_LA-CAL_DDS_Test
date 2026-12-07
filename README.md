@@ -144,6 +144,7 @@ uv run python tools/lacal_cli.py graph            # node_a가 연결을 유지�
 | `server/trace.py`, `server/monitor.html` | 트레이스 이벤트(`/trace`, `/trace/events`)와 실시간 모니터 페이지(`/monitor`) |
 | `tools/lacal_cli.py` | `graph`, `service list`, `topic list/info/hz/echo`, `events`, `trace`, `pub` |
 | `tests/test_session_certs.py` | CERT LACAL-000001~014의 동작마다 테스트 하나씩 |
+| `docs/compliance.md`, `docs/compliance/` | LA-CAL 적합성 확인서(CERT 추적표)와 공식 시험 도구 결과 증빙 |
 | `idl/`, `dms/`, `tools/gen_idl.py` | DMS 무선 구간용 `MA_DataPayloadWrapper` IDL과 Cyclone Python 바인딩 |
 | `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | exip 기반 Schema-informed EXI 코덱(시험 단계) |
 | `dms/gateway.py`, `nodes/node_dms.py` | LA-CAL ⇄ DDS 무선 구간 DMS 게이트웨이(시험 단계) |

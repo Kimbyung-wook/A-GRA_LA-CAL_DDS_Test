@@ -46,7 +46,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 4. `client/lacal_client.py` → `server/session.py` → `server/router.py`: 위 3장의 흐름 그대로
 5. `server/omsjson.py`: OMS JSON ⇄ XML 규칙(배열, `$type`, UUID, 특수 실수, 멤버 순서 재정렬)
 6. [graph_api.md](graph_api.md), [trace_api.md](trace_api.md): 관리 API 계약
-7. `tests/test_session_certs.py`: LA-CAL CERT LACAL-000001~014가 어떻게 확인되는지
+7. `tests/test_session_certs.py`: LA-CAL CERT LACAL-000001~014가 어떻게 확인되는지. 공식 시험 도구 결과와 추적표는 [compliance.md](compliance.md)
 
 시퀀스 다이어그램: [sequence_dms.png](sequence_dms.png) (원본 [sequence_dms.drawio](sequence_dms.drawio), `tools/gen_sequence_drawio.py`로 생성)
 
