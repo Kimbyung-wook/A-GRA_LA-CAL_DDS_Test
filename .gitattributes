@@ -1,0 +1,3 @@
+# EXI fixtures are byte-exact references (tests/test_exi_rcs.py)
+*.exi binary
+tests/fixtures/exificient/*.xml -text
