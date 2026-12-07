@@ -1,6 +1,6 @@
 # Running and monitoring
 
-> 한국어(메인): [running.md](running.md) · New here? Start with the [README](../README_en.md)
+> 한국어(메인): [running.md](running.md) · [README](../README_en.md)
 
 ## Demos
 ```
@@ -8,7 +8,8 @@ uv run python tools/run_demo.py              # 1 server, local routing
 uv run python tools/run_demo.py --dds        # 2 servers bridged by DDS; prints the cross-server graph
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)
 ```
-The one-server demo ends by printing `commands accepted: 6/6` and the RTT (command → status round trip). Logs are kept in `lacal_demo` under the temp folder.
+* The one-server demo ends by printing `commands accepted: 6/6` and the RTT (command → status round trip).
+* Logs are kept in `lacal_demo` under the temp folder.
 
 ## Manual run (three terminals)
 ```
@@ -17,11 +18,15 @@ uv run python nodes/node_b.py
 uv run python nodes/node_a.py --count 5 --linger 30
 uv run python tools/lacal_cli.py graph            # while node_a lingers; --dot for Graphviz
 ```
-Ports: server A uses OWP 8765 and admin 8766. Server B (`config/server_b_dds.yaml`) uses OWP 8775 and admin 8776.
-To use the real over-the-air hop instead of `node_b` (the DMS mock), run `node_dms` from [DMS over-the-air](dms_gateway_en.md).
+| Server | OWP | Admin |
+|---|---|---|
+| A (`config/server_a.yaml`, `server_a_dds.yaml`) | 8765 | 8766 |
+| B (`config/server_b_dds.yaml`) | 8775 | 8776 |
+
+* Real over-the-air hop: run `node_dms` from [DMS over-the-air](dms_gateway_en.md) instead of `node_b` (the DMS mock).
 
 ## Live monitoring
-Every routing step (PUB, MSG delivery, DDS out/in, errors, connect/subscribe) is recorded as a timestamped trace event.
+* **Recording:** every routing step (PUB, MSG delivery, DDS out/in, errors, connect/subscribe) is kept as a timestamped trace event.
 * **Web:** `http://127.0.0.1:8766/monitor` shows a sequence-style timeline, per-message rate, interval and jitter, and command→status RTT. Add `?admin=http://127.0.0.1:8766,http://127.0.0.1:8776` to merge both servers.
 * **Terminal:** `uv run python tools/lacal_cli.py --admin http://127.0.0.1:8766 trace`
 * The event format is described in the [Trace API](trace_api_en.md).
@@ -34,4 +39,5 @@ Every routing step (PUB, MSG delivery, DDS out/in, errors, connect/subscribe) is
 * Minimal valid message: `uv run python tools/json_skeleton.py <message name> --check`
 
 ## Official LA-CAL harness
-Open Arsenal's la-cal-harness checks from the outside whether the server follows the specification. How to run it and the latest results are in sections 6 and 7 of the [Conformance statement](compliance_en.md).
+* Open Arsenal's la-cal-harness checks from outside the server whether it follows the specification.
+* How to run it and the latest results: sections 6 and 7 of the [Conformance statement](compliance_en.md)

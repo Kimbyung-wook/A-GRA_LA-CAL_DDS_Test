@@ -2,8 +2,8 @@
 
 > English: [compliance_en.md](compliance_en.md)
 
-이 문서는 agra_lacal의 CAL Server가 OMS Language Agnostic CAL 사양서의 인증 항목(CERT)을 지키는지 확인한 결과와 증빙을 정리합니다.
-**자체 확인 결과이며 공식 인증 기관의 인증이 아닙니다.**
+- **내용:** agra_lacal CAL Server가 OMS Language Agnostic CAL 사양서의 인증 항목(CERT)을 지키는지 확인한 결과와 증빙
+- **성격:** **자체 확인 결과이며 공식 인증 기관의 인증이 아닙니다.**
 
 ## 1. 대상과 결론
 
@@ -26,11 +26,12 @@
 | 자체 시험 | `uv run pytest` 121개. CERT별 시험은 [`tests/test_session_certs.py`](../tests/test_session_certs.py), 메시지 형식 시험은 [`tests/test_omsjson.py`](../tests/test_omsjson.py) |
 | 실행 환경 | Windows 11, Python 3.12.10, websockets 17.1, lxml 6.1.3. 시험 도구와 서버는 같은 PC에서 실행 |
 
-시험 도구의 검증 단계별로 생성한 메시지 변형 수는 `standard` 48개, `exhaustive` 395개이며 모두 기대한 응답을 받았습니다.
+- 시험 도구가 만든 메시지 변형: `standard` 48개, `exhaustive` 395개, 모두 기대한 응답
 
 ## 3. CERT 추적표
 
-사양서 위치는 사양서의 절 제목입니다. 공식 시험 수는 시험 도구 코드에서 해당 CERT 표시가 붙은 시험 함수 수입니다(한 함수가 여러 CERT를 확인하는 경우 포함).
+- **사양서 위치:** 사양서의 절 제목
+- **공식 시험:** 시험 도구 코드에서 그 CERT 표시가 붙은 시험 함수 수(한 함수가 여러 CERT를 확인하는 경우 포함)
 
 | CERT | 요구 사항 (요약) | 사양서 위치 | 구현 위치 | 자체 시험 | 공식 시험 | 결과 |
 |---|---|---|---|---|---|---|
@@ -49,7 +50,7 @@
 | LACAL-000013 | +OK 명령 구현 | The +OK Operation | `Session.handle` (verbose 연결에서만 전송) | `test_lacal_000007_non_verbose_has_no_ok` 외 다수 | 8 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L49)) |
 | LACAL-000014 | -ERR 명령 구현 | The -ERR Operation | `Session.handle`, `owp_codec` 오류 코드 | `test_lacal_000008_009_010_014_errors` (10건), `test_lacal_000014_err_on_non_verbose` | 9 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L135)) |
 
-공식 시험 72개 중 위 표에 세지 않은 5개는 CERT 표시가 없는 보조 시험이며 역시 모두 통과했습니다.
+- 위 표에 세지 않은 공식 시험 5개: CERT 표시가 없는 보조 시험, 모두 통과
 
 ### 확인 현황 (자동 생성)
 

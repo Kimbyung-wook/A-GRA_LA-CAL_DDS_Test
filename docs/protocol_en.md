@@ -1,6 +1,6 @@
 # Protocol and wire formats
 
-> 한국어(메인): [protocol.md](protocol.md) · New here? Start with the [README](../README_en.md)
+> 한국어(메인): [protocol.md](protocol.md) · [README](../README_en.md)
 
 ## Why LA-CAL
 * A-GRA (ICD 3.3, 11) requires the OMS CAL/ASB onboard (MS, VI, MA L2) but leaves the CAL implementation, serialization and ASB open.
@@ -22,7 +22,9 @@ The design uses one generic envelope instead of per-message IDL:
 - It mirrors the A-GRA L1 `MA_DataPayloadWrapper`.
 
 ## Server configuration (Network Configuration)
-`config/*.yaml` sets the services (UUIDs), allowed topics (`allowed_topics`), per-topic messages (`topic_messages`) and the backend. See [guide section 5](guide_en.md#5-common-tasks).
+* File: `config/*.yaml`
+* Settings: services (UUIDs), allowed topics (`allowed_topics`), per-topic messages (`topic_messages`), backend
+* How to use: [guide section 5](guide_en.md#5-common-tasks)
 
 ## Interpretations and known limits
 * **Field splitting:** OWP splits fields on spaces and tabs, but JSON can contain spaces. The last field of `INIT`, `PUB` and `MSG` is therefore read as "the rest of the frame".

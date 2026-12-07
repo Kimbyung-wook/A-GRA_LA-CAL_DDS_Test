@@ -2,8 +2,8 @@
 
 > 한국어(메인): [graph_api.md](graph_api.md)
 
-Served by every CAL Server on its **admin port** (default `8766`), separate from the OWP port.
-`api_version` is `1`; additive changes keep the version, removals/renames bump it.
+- **Served on:** every CAL Server's **admin port** (default `8766`, separate from the OWP port)
+- **Version:** `api_version` = `1`; additions keep it, removals and renames bump it
 
 ## Endpoints
 

@@ -68,7 +68,7 @@ flowchart LR
 | 미확인 | 원본 IDL과의 상호운용, DDS-Security, 여러 PC 사이 시험 | [길잡이 7장](docs/guide.md#7-남은-과제) |
 
 ## 5분 만에 실행하기
-[uv](https://docs.astral.sh/uv/)가 있으면 아래 명령만으로 환경 구성부터 시연까지 됩니다. Python 3.12.10은 uv가 자동으로 받습니다.
+- **준비:** [uv](https://docs.astral.sh/uv/)만 있으면 됩니다. Python 3.12.10은 uv가 자동으로 받습니다.
 ```
 uv sync                                      # .venv 생성 (uv.lock 고정 버전)
 uv run pytest                                # 자동 시험 148개
@@ -76,7 +76,8 @@ uv run python tools/run_demo.py              # 서버 1대 시연
 uv run python tools/run_demo.py --dds        # DDS로 연결된 서버 2대 시연
 uv run python tools/run_demo.py --dds --live # 계속 실행하며 실시간 모니터 열기 (Ctrl+C로 종료)
 ```
-서버 1대 시연 끝에 `commands accepted: 6/6`이 나오면 정상입니다. uv가 없거나 인터넷이 없는 PC는 [설치와 이관](docs/setup.md)을 보세요.
+- **정상 확인:** 서버 1대 시연 끝에 `commands accepted: 6/6`
+- **uv나 인터넷이 없는 PC:** [설치와 이관](docs/setup.md)
 
 ## 어디서부터 읽을까
 | 하고 싶은 일 | 문서 |

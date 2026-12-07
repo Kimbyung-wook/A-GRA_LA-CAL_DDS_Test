@@ -1,9 +1,9 @@
 # Setup and migration
 
-> 한국어(메인): [setup.md](setup.md) · New here? Start with the [README](../README_en.md)
+> 한국어(메인): [setup.md](setup.md) · [README](../README_en.md)
 
 ## Environment (uv)
-The project is managed with [uv](https://docs.astral.sh/uv/) so its packages never touch the system or other projects' Python environments.
+* Managed with [uv](https://docs.astral.sh/uv/), so its packages never touch the system or other projects' Python environments.
 * `pyproject.toml` declares the dependencies (`dev` group: pytest), `.python-version` pins Python 3.12.10, and `uv.lock` pins every package version. Commit changes to all three together.
 * `uv sync` creates `.venv/` inside the project, downloading Python 3.12.10 if needed. `uv run <cmd>` runs a command in that environment and re-syncs it first if the lock changed, so no activation is needed.
   (To use `python ...` directly, activate it: `.venv\Scripts\activate` on Windows, `source .venv/bin/activate` elsewhere.)
@@ -12,7 +12,8 @@ The project is managed with [uv](https://docs.astral.sh/uv/) so its packages nev
 * The project is not installed as a package (`[tool.uv] package = false`); scripts run from the repository root.
 
 ## Moving to another machine (build + test)
-The PowerShell scripts in `scripts/` build and verify the environment in one go. Python is pinned to **3.12.10**.
+* Two PowerShell scripts in `scripts/` build and verify the environment.
+* Python is pinned to **3.12.10**.
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # build: create .venv (uv.lock if uv is installed, else pip + requirements.txt) and the EXI codec
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 148 pytest tests + both demos (local, DDS)
@@ -23,7 +24,7 @@ powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 148 pyte
   For Linux targets use `download_wheels.ps1 -Platform manylinux2014_x86_64`.
 
 ## Schema
-`schema/` already contains the A-GRA 6.0a XSDs, so no preparation step is needed after cloning.
+* No preparation step after cloning: `schema/` already contains the A-GRA 6.0a XSDs.
 * `A-GRA_MessageDefinitions_v6_0_a.xsd` is a **patched copy**. Upstream it includes `A-GRA_SecurityMarkings_v6_0.xsd`, but the ASK ships that file as `A-GRA_SecurityMarkings_v6_0_a.xsd`. Only this `schemaLocation` was changed; the content is otherwise identical (compared with the latest upstream `de2c141` on 2026-12-07).
 * The schema carries "Distribution Statement A. Approved for public release: distribution is unlimited."
 * `schema/primitives.json` is a cache of the `UCI_PRIMITIVE` annotations. It is rebuilt automatically when missing.

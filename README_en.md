@@ -68,7 +68,7 @@ flowchart LR
 | Not verified | Interoperability with the original IDL, DDS-Security, tests across several PCs | [Guide section 7](docs/guide_en.md#7-open-items) |
 
 ## Run it in five minutes
-With [uv](https://docs.astral.sh/uv/) these commands go from setup to demo; uv fetches Python 3.12.10 itself.
+- **Needs:** only [uv](https://docs.astral.sh/uv/); uv fetches Python 3.12.10 itself.
 ```
 uv sync                                      # create .venv (versions pinned in uv.lock)
 uv run pytest                                # 148 automated tests
@@ -76,7 +76,8 @@ uv run python tools/run_demo.py              # one-server demo
 uv run python tools/run_demo.py --dds        # two servers linked by DDS
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)
 ```
-The one-server demo ends with `commands accepted: 6/6` when all is well. Without uv or internet, see [Setup and migration](docs/setup_en.md).
+- **Success:** the one-server demo ends with `commands accepted: 6/6`
+- **No uv or no internet:** [Setup and migration](docs/setup_en.md)
 
 ## Where to read next
 | I want to | Document |

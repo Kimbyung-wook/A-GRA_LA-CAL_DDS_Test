@@ -2,14 +2,15 @@
 
 > English: [guide_en.md](guide_en.md)
 
-처음 이 저장소를 여는 사람이 "무엇이 왜 이렇게 되어 있고, 어디부터 보고, 무엇을 고치면 되는지"를 빠르게 잡도록 정리한 문서입니다.
-설치는 [setup.md](setup.md), 실행은 [running.md](running.md), 전송 형식은 [protocol.md](protocol.md)에 있으므로 여기서는 반복하지 않고 흐름과 판단 근거를 중심으로 설명합니다.
+- **내용:** 구조와 결정 근거, 메시지 흐름, 코드 읽는 순서, 자주 하는 작업
+- **다른 문서:** 설치 [setup.md](setup.md), 실행 [running.md](running.md), 전송 형식 [protocol.md](protocol.md)
 
-## 1. 한 문단 요약
-A-GRA 6.0a XSD로 정의된 메시지를 Python 노드 두 개가 주고받는지 확인하는 프로젝트입니다.
-A-GRA는 온보드 구간에 OMS CAL/ASB를 요구하므로, Python에서 쓸 수 있는 공식 경로인 **OMS LA-CAL**(WebSocket + OMS JSON)을 직접 구현했습니다.
-노드는 CAL Server에 WebSocket으로 붙고, CAL Server끼리는 **Cyclone DDS**로 연결됩니다.
-시나리오는 MS 인터페이스의 DMS **MMS(Minimum Message Set)**이며, rqt_graph 같은 pub/sub 그래프와 실시간 타이밍 모니터를 함께 제공합니다.
+## 1. 요약
+- **목표:** A-GRA 6.0a XSD로 정의된 메시지를 Python 노드 두 개가 주고받는지 확인
+- **방식:** A-GRA가 온보드 구간에 요구하는 OMS CAL을, Python에서 쓸 수 있는 공식 경로인 **OMS LA-CAL**(WebSocket + OMS JSON)로 직접 구현
+- **연결:** 노드 ⇄ CAL Server는 WebSocket, CAL Server ⇄ CAL Server는 **Cyclone DDS**
+- **시나리오:** MS 인터페이스의 DMS **MMS(Minimum Message Set)**
+- **도구:** rqt_graph 같은 pub/sub 그래프, 실시간 타이밍 모니터
 
 ## 2. 지금까지의 결정 (왜 이렇게 되어 있나)
 | 결정 | 근거 |
@@ -39,7 +40,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 
 괄호 안 이름은 트레이스 이벤트 종류이며 `/monitor`에서 이 순서대로 보입니다.
 
-## 4. 처음 볼 때 읽는 순서
+## 4. 읽는 순서
 1. [README.md](../README.md): 전체 그림과 현재 상태, [protocol.md](protocol.md): 전송 형태 표
 2. `config/server_a_dds.yaml`: 서비스(UUID), 허용 토픽, 백엔드 설정이 어떻게 생겼는지
 3. `nodes/node_a.py`, `nodes/node_b.py`: 시나리오(설정 명령 → Status → 페이로드 송신 → Status, 1 Hz 구독 상태, RxDataPayload 반사)
@@ -84,8 +85,9 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 5. QoS는 XSD 주석 `UCI_PRIMITIVE`로 자동 결정되므로 따로 설정하지 않습니다(`server/primitives.py`)
 
 ### 새 노드(서비스) 추가
-`config/*.yaml`의 `services:`에 `service_id`와 UUID를 넣고, 노드는 `LaCalClient(url, service_id=...)`로 접속합니다.
-`accept_unknown_services: false`이므로 설정에 없는 service_id는 INIT에서 `Unsupported-Service`로 거부됩니다.
+1. `config/*.yaml`의 `services:`에 `service_id`와 UUID 추가
+2. 노드에서 `LaCalClient(url, service_id=...)`로 접속
+3. 설정에 없는 service_id는 INIT에서 `Unsupported-Service`로 거부(`accept_unknown_services: false`)
 
 ### 동작 확인
 - 손으로 OWP 치기: `websocat --protocol owp ws://127.0.0.1:8765` 후 `INIT {...}`, `SUB`, `PUB`
@@ -94,8 +96,9 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 - 메시지 내용 엿보기: `uv run python tools/lacal_cli.py topic echo --topic ms.dms`
 
 ### 스키마 갱신 / 다른 PC 이관
-[setup.md](setup.md)의 "스키마", "다른 PC로 이관" 절을 따릅니다. 이관은 `scripts/setup.ps1` → `scripts/test.ps1` 두 단계이고,
-인터넷이 없으면 `scripts/download_wheels.ps1`로 받은 `wheels\`를 함께 옮깁니다.
+- 절차: [setup.md](setup.md)의 "스키마", "다른 PC로 이관" 절
+- 이관: `scripts/setup.ps1` → `scripts/test.ps1`
+- 인터넷 없는 PC: `scripts/download_wheels.ps1`로 받은 `wheels\`를 함께 옮김
 
 ## 6. 겪었던 문제와 교훈
 | 증상 | 원인 → 해결 |
@@ -111,7 +114,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 | 자동 시험이 4번 중 1번 `exip error 6`으로 실패, 시험 중 PC가 느려짐 | exip가 깨진 입력의 길이를 그대로 할당하고 누수 → 남은 입력 크기로 길이 제한. exip의 특성과 증상별 점검은 [dms_gateway.md](dms_gateway.md#exip의-특성과-한계-문제가-생기면-먼저-볼-곳) |
 | 관리 WebSocket이 종료를 막음 | 큐 대기와 `wait_closed`를 경쟁시켜 연결이 끊기면 바로 빠져나오게 함 |
 
-주의: 서버가 서로 다른 호스트에 있으면 타임스탬프 비교에 시계 동기화(PTP 등)가 필요합니다. 같은 PC에서는 그대로 비교할 수 있습니다.
+- **주의:** 서버가 서로 다른 호스트에 있으면 타임스탬프 비교에 시계 동기화(PTP 등)가 필요합니다. 같은 PC에서는 그대로 비교할 수 있습니다.
 
 ## 7. 남은 과제
 - 서버 간 `CalEnvelope`의 EXI 페이로드(`encoding` 3)
@@ -123,4 +126,6 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 - MMS 전체 목록 확장(SysML 모델이 저장소에 없어 ICD 시퀀스 표에서 골라 추가)
 - 성능이 필요하면 Rust/C++ 재구현 검토
 
-보류(사용자 결정, 2026-11-08/09): HLA/RTI 연동, 서버 간 연동 설계. 당장 할 일이 아니어서 미뤘습니다.
+**보류** (사용자 결정, 2026-11-08/09, 당장 할 일이 아님)
+- HLA/RTI 연동
+- 서버 간 연동 설계

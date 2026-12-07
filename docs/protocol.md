@@ -1,6 +1,6 @@
 # 규격과 전송 형태
 
-> English: [protocol_en.md](protocol_en.md) · 처음이라면 [README](../README.md)부터
+> English: [protocol_en.md](protocol_en.md) · [README](../README.md)
 
 ## LA-CAL을 선택한 이유
 * A-GRA(ICD §3.3, §11)는 온보드 구간(MS, VI, MA L2)에 OMS CAL/ASB를 요구합니다. 다만 CAL 구현, 직렬화 방식, ASB는 정하지 않습니다.
@@ -22,7 +22,9 @@
 - A-GRA L1의 `MA_DataPayloadWrapper`와 같은 구조입니다.
 
 ## 서버 설정 (Network Configuration)
-`config/*.yaml`이 서비스(UUID), 허용 토픽(`allowed_topics`), 토픽별 메시지(`topic_messages`), 백엔드를 정합니다. 설명은 [길잡이 5장](guide.md#5-자주-하는-작업)에 있습니다.
+* 파일: `config/*.yaml`
+* 항목: 서비스(UUID), 허용 토픽(`allowed_topics`), 토픽별 메시지(`topic_messages`), 백엔드
+* 사용법: [길잡이 5장](guide.md#5-자주-하는-작업)
 
 ## 규격 해석과 알려진 제약
 * **필드 분리:** OWP는 공백과 탭으로 필드를 나누지만, JSON 안에도 공백이 들어갈 수 있습니다. 그래서 `INIT`, `PUB`, `MSG`의 마지막 필드는 "프레임의 나머지 전체"로 읽습니다.

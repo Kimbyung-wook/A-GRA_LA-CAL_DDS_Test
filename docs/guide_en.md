@@ -2,14 +2,15 @@
 
 > 한국어(메인): [guide.md](guide.md)
 
-This guide is for someone opening the repository for the first time: what is here and why, where to start reading,
-and what to change for common tasks. Setup is in [setup_en.md](setup_en.md), running in [running_en.md](running_en.md) and wire formats in [protocol_en.md](protocol_en.md); they are not repeated here.
+- **Contents:** structure and decisions, message flow, code reading order, common tasks
+- **Other documents:** setup [setup_en.md](setup_en.md), running [running_en.md](running_en.md), wire formats [protocol_en.md](protocol_en.md)
 
-## 1. In one paragraph
-The project checks that two Python nodes can exchange messages defined by the A-GRA 6.0a XSD.
-A-GRA requires the OMS CAL/ASB onboard, so it implements the official path for Python, the **OMS LA-CAL** (WebSocket + OMS JSON).
-Nodes connect to a CAL Server over WebSocket, and CAL Servers are bridged by **Cyclone DDS**.
-The scenario is the MS-interface DMS **MMS (Minimum Message Set)**, with an rqt_graph-like pub/sub graph and a live timing monitor.
+## 1. Summary
+- **Goal:** check that two Python nodes exchange messages defined by the A-GRA 6.0a XSD
+- **Approach:** implement the OMS CAL that A-GRA requires onboard through the official path for Python, the **OMS LA-CAL** (WebSocket + OMS JSON)
+- **Links:** node ⇄ CAL Server over WebSocket, CAL Server ⇄ CAL Server over **Cyclone DDS**
+- **Scenario:** the MS-interface DMS **MMS (Minimum Message Set)**
+- **Tools:** rqt_graph-like pub/sub graph, live timing monitor
 
 ## 2. Decisions so far (why it is built this way)
 | Decision | Reason |
@@ -84,8 +85,9 @@ Sequence diagram: [sequence_dms.png](sequence_dms.png) (source [sequence_dms.dra
 5. QoS follows the XSD `UCI_PRIMITIVE` annotation automatically (`server/primitives.py`); nothing to configure
 
 ### Add a node (service)
-Add the `service_id` and its UUIDs under `services:` in `config/*.yaml`, then connect with `LaCalClient(url, service_id=...)`.
-With `accept_unknown_services: false`, an unlisted service_id is rejected at INIT with `Unsupported-Service`.
+1. Add the `service_id` and its UUIDs under `services:` in `config/*.yaml`
+2. Connect from the node with `LaCalClient(url, service_id=...)`
+3. An unlisted service_id is rejected at INIT with `Unsupported-Service` (`accept_unknown_services: false`)
 
 ### Checking behaviour
 - Type OWP by hand: `websocat --protocol owp ws://127.0.0.1:8765`, then `INIT {...}`, `SUB`, `PUB`
@@ -94,8 +96,9 @@ With `accept_unknown_services: false`, an unlisted service_id is rejected at INI
 - Peek at messages: `uv run python tools/lacal_cli.py topic echo --topic ms.dms`
 
 ### Schema update / moving to another machine
-Follow the "Schema" and "Moving to another machine" sections of [setup_en.md](setup_en.md). Moving is `scripts/setup.ps1` then `scripts/test.ps1`;
-without internet, bring the `wheels\` folder made by `scripts/download_wheels.ps1`.
+- Steps: the "Schema" and "Moving to another machine" sections of [setup_en.md](setup_en.md)
+- Moving: `scripts/setup.ps1` → `scripts/test.ps1`
+- No internet: bring the `wheels\` folder made by `scripts/download_wheels.ps1`
 
 ## 6. Problems met and lessons
 | Symptom | Cause → fix |
@@ -111,7 +114,7 @@ without internet, bring the `wheels\` folder made by `scripts/download_wheels.ps
 | One test run in four failed with `exip error 6` and the PC slowed down during tests | exip allocated lengths from corrupted input and leaked them → lengths bounded by the remaining input. exip characteristics and troubleshooting are in [dms_gateway_en.md](dms_gateway_en.md#exip-characteristics-and-limits-look-here-first-when-something-goes-wrong) |
 | Admin WebSockets blocked shutdown | Race the queue wait against `wait_closed` so a closed connection exits at once |
 
-Note: comparing timestamps across hosts needs clock synchronization (PTP or similar). On one machine they compare directly.
+- **Note:** comparing timestamps across hosts needs clock synchronization (PTP or similar). On one machine they compare directly.
 
 ## 7. Open items
 - EXI payloads (`encoding` 3) in the server-to-server `CalEnvelope`
@@ -123,4 +126,6 @@ Note: comparing timestamps across hosts needs clock synchronization (PTP or simi
 - Extend to the full MMS (the SysML model is not in the repository; pick from the ICD sequence tables)
 - Consider a Rust/C++ rewrite if performance requires it
 
-On hold (user decision, 2026-11-08/09): HLA/RTI integration and the server-to-server design. Postponed as not needed now.
+**On hold** (user decision, 2026-11-08/09, not needed now)
+- HLA/RTI integration
+- Server-to-server design

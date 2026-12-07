@@ -1,8 +1,9 @@
 # DMS 무선 구간: 게이트웨이, IDL, EXI (시험 단계)
 
-> English: [dms_gateway_en.md](dms_gateway_en.md) · 처음이라면 [README](../README.md)부터
+> English: [dms_gateway_en.md](dms_gateway_en.md) · [README](../README.md)
 
-ICD §8.2.5(DMS ⇄ DMS)에 맞춘 구현입니다. `nodes/node_b.py`(모의 DMS) 대신 `nodes/node_dms.py`를 실행하면 MA의 명령이 실제 DDS 구간으로 나갑니다.
+* 근거: ICD §8.2.5(DMS ⇄ DMS)
+* 실행: `nodes/node_b.py`(모의 DMS) 대신 `nodes/node_dms.py`를 실행하면 MA의 명령이 실제 DDS 구간으로 나갑니다.
 ```
 uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <주소>]... [--transport udp|tcp]
 ```

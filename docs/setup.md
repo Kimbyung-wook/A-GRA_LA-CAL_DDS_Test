@@ -1,9 +1,9 @@
 # 설치와 이관
 
-> English: [setup_en.md](setup_en.md) · 처음이라면 [README](../README.md)부터
+> English: [setup_en.md](setup_en.md) · [README](../README.md)
 
 ## 실행 환경 (uv)
-이 프로젝트는 [uv](https://docs.astral.sh/uv/)로 관리합니다. 패키지가 시스템 Python이나 다른 프로젝트의 환경에 섞이지 않습니다.
+* [uv](https://docs.astral.sh/uv/)로 관리합니다. 패키지가 시스템 Python이나 다른 프로젝트의 환경에 섞이지 않습니다.
 * `pyproject.toml`에 의존성(`dev` 그룹: pytest)을, `.python-version`에 Python 3.12.10을, `uv.lock`에 모든 패키지 버전을 고정합니다. 세 파일은 함께 커밋합니다.
 * `uv sync`는 프로젝트 안에 `.venv/`를 만들고, 필요하면 Python 3.12.10도 내려받습니다. `uv run <명령>`은 그 환경에서 명령을 실행하며, lock이 바뀌었으면 먼저 동기화하므로 따로 활성화할 필요가 없습니다.
   (`python ...`을 직접 쓰려면 활성화합니다. Windows: `.venv\Scripts\activate`, 그 외: `source .venv/bin/activate`)
@@ -12,7 +12,8 @@
 * 패키지로 설치하지 않습니다(`[tool.uv] package = false`). 스크립트는 저장소 루트에서 실행합니다.
 
 ## 다른 PC로 이관 (빌드 + 시험)
-`scripts/`의 PowerShell 스크립트로 환경 구성부터 검증까지 한 번에 합니다. Python은 **3.12.10**으로 고정되어 있습니다.
+* `scripts/`의 PowerShell 스크립트 두 개로 환경 구성부터 검증까지 합니다.
+* Python은 **3.12.10**으로 고정입니다.
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # 빌드: .venv 생성 (uv가 있으면 uv.lock, 없으면 pip + requirements.txt) + EXI 코덱 빌드
 powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 시험: pytest 148개 + 데모 2종(로컬, DDS)
@@ -23,7 +24,7 @@ powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 시험: pytest
   리눅스용은 `download_wheels.ps1 -Platform manylinux2014_x86_64`로 받습니다.
 
 ## 스키마
-`schema/`에 A-GRA 6.0a XSD가 이미 들어 있으므로 clone 후 별도 준비 단계가 필요 없습니다.
+* clone 후 준비 단계가 없습니다. `schema/`에 A-GRA 6.0a XSD가 들어 있습니다.
 * `A-GRA_MessageDefinitions_v6_0_a.xsd`는 **보정된 사본**입니다. 원본은 `A-GRA_SecurityMarkings_v6_0.xsd`를 include하지만, ASK에 실제로 들어 있는 파일명은 `A-GRA_SecurityMarkings_v6_0_a.xsd`입니다. 이 `schemaLocation` 한 곳만 고쳤고 나머지 내용은 원본과 같습니다(2026-12-07 원격 최신본 `de2c141`과 대조).
 * 스키마에는 "Distribution Statement A. Approved for public release: distribution is unlimited." 표기가 있습니다.
 * `schema/primitives.json`은 `UCI_PRIMITIVE` 주석을 추출한 캐시입니다. 없으면 자동으로 다시 만듭니다.

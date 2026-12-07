@@ -2,9 +2,9 @@
 
 > 한국어(메인): [trace_api.md](trace_api.md)
 
-Every CAL Server records one **trace event** per routing step. Each event carries a millisecond
-timestamp. The events feed the live monitor page and the `lacal trace` command, and can be consumed
-by your own tools. They are served on the admin port (default `8766`).
+- **Recorded:** one **trace event** per routing step on every CAL Server (millisecond timestamp)
+- **Used by:** the live monitor page, the `lacal trace` command, your own tools
+- **Served on:** the admin port (default `8766`)
 
 ## Viewing
 | How | What |

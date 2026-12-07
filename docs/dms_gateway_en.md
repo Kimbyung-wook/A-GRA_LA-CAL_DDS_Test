@@ -1,8 +1,9 @@
 # DMS over-the-air: gateway, IDL and EXI (trial stage)
 
-> 한국어(메인): [dms_gateway.md](dms_gateway.md) · New here? Start with the [README](../README_en.md)
+> 한국어(메인): [dms_gateway.md](dms_gateway.md) · [README](../README_en.md)
 
-An implementation of ICD 8.2.5 (DMS <-> DMS). Run `nodes/node_dms.py` instead of `nodes/node_b.py` (the DMS mock) and MA commands go out over a real DDS hop.
+* Basis: ICD 8.2.5 (DMS <-> DMS)
+* Run: with `nodes/node_dms.py` instead of `nodes/node_b.py` (the DMS mock), MA commands go out over a real DDS hop.
 ```
 uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address>]... [--transport udp|tcp]
 ```
