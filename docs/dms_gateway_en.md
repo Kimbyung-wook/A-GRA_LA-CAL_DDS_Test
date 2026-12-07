@@ -58,6 +58,33 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address
 
 The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather than fix a defect.
 
+### Corrupted-stream testing and how the defects were found
+**Purpose**
+* The gateway decodes EXI data received over the air inside the same Python process.
+* Over the air the data may carry bit errors, truncated packets, defects or setting differences of the other implementation, or deliberate tampering.
+* EXI has no integrity check, so the decoder must reject corrupted data, while exip assumes it only ever sees valid data from a correct encoder.
+
+**Method**
+* `test_corrupted_streams_do_not_break_the_codec` in `tests/test_dms_exi.py` deliberately produces corrupted input (fuzzing). It was written with the EXI codec on 2026-11-08.
+* It encodes two valid messages and corrupts them 3,000 times with a fixed seed before decoding. There are three methods:
+  * truncating
+  * flipping 1-4 bits
+  * replacing everything after the first two bytes with random bytes
+* Corrupted input must end in an error, and valid messages must still decode afterwards.
+
+**Defects found**
+| Found | Defect | How it showed up | Impact |
+|---|---|---|---|
+| 2026-11-08 | Table indices from the stream used without range checks; heap corruption while handling string-table misses | The process crashed during fuzzing | One corrupted message killed the whole program. After patching, about 15,000 cases ran without a crash |
+| 2026-12-07 | String and binary lengths allocated unchecked and not freed on failure | During a documentation check (`/doc-sync`) one full test run in four ended `71 passed, 50 errors`. The EXI tests alone passed, so a separate session investigated and measured the process commit growing from 0.23 GiB to 77.97 GiB after 3,000 fuzz cases | See below |
+
+**Impact of the 2026-12-07 leak**
+* **Test failures:** the next `ExiCodec` created in the same process (`tests/test_dms_gateway.py`) failed with `exip error 6` for lack of memory, and the 50 tests using it errored. Whether it failed depended on the free memory of the PC, so it looked intermittent.
+* **The whole PC:** while the tests ran, the system commit limit was exhausted and the PC slowed down. Other programs on the same PC also ended abnormally (thread stack overflow and `MemoryError` were seen twice).
+* **Scope:** the memory came back when the test process ended. Demos and operation exchange only valid data from our own encoder, so the leak did not occur there.
+* **Risk avoided:** had corrupted data kept arriving over the air, the gateway process would have accumulated memory until it stopped.
+* **Why it was missed:** the November test checked only that the program did not crash, not memory growth. The test now fails on `exip error 6`, and memory use is watched whenever the decoder changes.
+
 ### Troubleshooting by symptom
 | Symptom | Check first |
 |---|---|
