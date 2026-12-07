@@ -42,6 +42,65 @@ REJECT_MISS = (
 
 # (file, original, replacement): fixes for exip 0.5.4 bugs found while testing.
 PATCHES = [
+    # Bounded integers (n-bit unsigned + minInclusive): int + unsigned int is unsigned in C, so a negative
+    # result wrapped (xs:byte -128 decoded as 4294967168). Found by the rich interop corpus.
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "\t\t\t\tTRY(handler->intData((Integer) (base + uintVal), app_data));",
+        "\t\t\t\tTRY(handler->intData((Integer) base + (Integer) uintVal, app_data)); /* agra_lacal fix: signed sum */",
+    ),
+    # Strict xsi:type: EXI 1.0 8.5.4.4.2 adds AT(xsi:type) / AT(xsi:nil) to element grammars only. After
+    # xsi:type selects type T, the grammar is T's plain type grammar, without a second-level code even when T
+    # has named sub-types. exip shares one grammar for both uses and added the second level there too, so the
+    # first event code after the cast was one bit longer than EXIficient's and rexi's. typeCast marks the
+    # first event after the switch. Found by the rich interop corpus.
+    (
+        "include/procTypes.h",
+        "\t/** TRUE if the current grammar rule must be processed as EmptyType grammar */\n\tboolean isNilType;\n",
+        "\t/** TRUE if the current grammar rule must be processed as EmptyType grammar */\n\tboolean isNilType;\n\n"
+        "\t/** agra_lacal fix: TRUE right after xsi:type switched to a type grammar (strict: no second level) */\n"
+        "\tboolean typeCast;\n",
+    ),
+    (
+        "src/contentIO/src/EXIParser.c",
+        "\tparser->strm.context.isNilType = FALSE;\n",
+        "\tparser->strm.context.isNilType = FALSE;\n\tparser->strm.context.typeCast = FALSE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/EXISerializer.c",
+        "\tstrm->context.isNilType = FALSE;\n",
+        "\tstrm->context.isNilType = FALSE;\n\tstrm->context.typeCast = FALSE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/headerEncode.c",
+        "\t\toptions_strm.context.isNilType = FALSE;\n",
+        "\t\toptions_strm.context.isNilType = FALSE;\n\t\toptions_strm.context.typeCast = FALSE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/EXISerializer.c",
+        "\t\t\tpopGrammar(&(strm->gStack));\n\t\t\tTRY(pushGrammar(&(strm->gStack), currQNameID, newGrammar));\n\t\t}\n"
+        "\t\telse if(strm->gStack->grammar == NULL)",
+        "\t\t\tpopGrammar(&(strm->gStack));\n\t\t\tTRY(pushGrammar(&(strm->gStack), currQNameID, newGrammar));\n"
+        "\t\t\tstrm->context.typeCast = TRUE; /* agra_lacal fix */\n\t\t}\n"
+        "\t\telse if(strm->gStack->grammar == NULL)",
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "\t\t*nonTermID_out = GR_START_TAG_CONTENT;\n\t\tTRY(pushGrammar(&(strm->gStack), currQNameID, newGrammar));\n\t}\n\n\treturn EXIP_OK;",
+        "\t\t*nonTermID_out = GR_START_TAG_CONTENT;\n\t\tTRY(pushGrammar(&(strm->gStack), currQNameID, newGrammar));\n"
+        "\t\tstrm->context.typeCast = TRUE; /* agra_lacal fix */\n\t}\n\n\treturn EXIP_OK;",
+    ),
+    (
+        "src/grammar/src/grammars.c",
+        "\t\t\tif(strm->context.isNilType == FALSE && currentRuleIndx == 0)\n",
+        "\t\t\tif(strm->context.isNilType == FALSE && currentRuleIndx == 0 && !strm->context.typeCast) /* agra_lacal fix */\n",
+    ),
+    (
+        "src/grammar/src/grammars.c",
+        "\treturn getBitsNumber(prodCount - 1 + secondLevelExists);\n}",
+        "\tstrm->context.typeCast = FALSE; /* agra_lacal fix: only the first event after xsi:type */\n"
+        "\treturn getBitsNumber(prodCount - 1 + secondLevelExists);\n}",
+    ),
     # Fractional seconds: zeros between non-zero digits were dropped on decode (".102" -> ".012").
     (
         "src/streamIO/src/streamDecode.c",
@@ -136,9 +195,10 @@ PATCHES = [
         "src/contentIO/src/bodyDecode.c",
         "\t\tTRY(allocateStringMemory(&value->str, vStrLen));\n\t\tTRY(decodeStringOnly(strm, vStrLen, value));\n",
         # Bound the length (per restricted character set when the type has one, see the RCS hooks below),
-        # free the buffer on error, and decode the characters through the RCS hook.
+        # free the buffer on error, and decode the characters through the RCS hook. Values are kept as UTF-8
+        # (exip's ASCII string module holds one byte per character), so allow 4 bytes per character.
         "\t\tTRY(agra_rcs_check_len(strm, vStrLen, typeId)); /* agra_lacal fix: bound and free on error */\n"
-        "\t\tTRY(allocateStringMemory(&value->str, vStrLen));\n"
+        "\t\tTRY(allocateStringMemory(&value->str, vStrLen * 4)); /* agra_lacal: UTF-8 */\n"
         "\t\tTRY_CATCH(agra_rcs_decode(strm, vStrLen, value, typeId), EXIP_MFREE(value->str)); /* agra_lacal RCS hook */\n",
     ),
     (
@@ -212,14 +272,18 @@ PATCHES = [
         "src/contentIO/src/bodyEncode.c",
         '#include "ioUtil.h"\n',
         '#include "ioUtil.h"\n\n'
-        "errorCode agra_rcs_encode(EXIStream* strm, const String* s, Index typeId); /* agra_lacal RCS hook */\n",
+        "errorCode agra_rcs_encode(EXIStream* strm, const String* s, Index typeId); /* agra_lacal RCS hook */\n"
+        "Index agra_utf8_count(const String* s);\n",
     ),
     (
         "src/contentIO/src/bodyEncode.c",
+        # The hook writes the length and the characters. Values are UTF-8, so lengths count code points, not
+        # bytes (EXI 1.0 7.1.10), here and for valueMaxLength.
         "\t\t\tTRY(encodeUnsignedInteger(strm, (UnsignedInteger)(strng.length + 2)));\n"
-        "\t\t\tTRY(encodeStringOnly(strm, &strng));\n",
-        "\t\t\tTRY(encodeUnsignedInteger(strm, (UnsignedInteger)(strng.length + 2)));\n"
-        "\t\t\tTRY(agra_rcs_encode(strm, &strng, typeId)); /* agra_lacal RCS hook */\n",
+        "\t\t\tTRY(encodeStringOnly(strm, &strng));\n\n"
+        "\t\t\tif(strng.length > 0 && strng.length <= strm->header.opts.valueMaxLength",
+        "\t\t\tTRY(agra_rcs_encode(strm, &strng, typeId)); /* agra_lacal RCS hook: length + 2, characters */\n\n"
+        "\t\t\tif(strng.length > 0 && agra_utf8_count(&strng) <= strm->header.opts.valueMaxLength",
     ),
     (
         "src/contentIO/include/bodyDecode.h",

@@ -6,7 +6,7 @@
 - **기준 구현:** EXIficient 1.0.7(Java), rexi 0.3.1(Rust)
 - **결과 (DTR 끔, 2026-12-07):**
   - 필수 필드만 채운 860종: 세 구현이 9방향 모두 주고받고, 인코더 출력이 바이트까지 같음
-  - 선택 필드까지 채운 1,720건: 결함 4종 발견, 수정 중(4절)
+  - 선택 필드까지 채운 문서를 더한 2,580건: exip와 rexi가 4방향 모두 주고받고 바이트까지 같음. EXIficient는 자체 문법 결함으로 119건 실패(4절)
 
 ## 1. 요구 조건
 
@@ -72,16 +72,29 @@
 
 ### 선택 필드 포함 대조 (`--corpus rich`)
 - **문서:** 메시지마다 선택 필드, 선택지, 배열 2개, 패턴에 맞는 다양한 문자열을 채운 문서 2건(seed 1, 2) → 1,720건, 제한 문자 집합 패턴 150/150 사용
-- **결과 (필수 필드 문서 860건 포함 2,580건):**
+- **결과 (필수 필드 문서 860건 포함 2,580건, 결함 수정 뒤):**
 
-| # | 결함 | 위치 | 실패 방향(건수) |
+| 인코더 ↓ / 디코더 → | C (exip) | Java (EXIficient) | Rust (rexi) |
 |---|---|---|---|
-| 1 | 음수 `xs:byte`를 큰 양수로 디코딩(-128 → 4294967168) | exip 디코더 | C→C 16, J→C 12, R→C 15 |
-| 2 | ASCII가 아닌 문자(예: 패턴 `[ -~ -ÿ]`)를 UTF-8 바이트 단위로 처리 | exip 문자열 | C→J 116, J→C 139, R→C 23, C→R 일부 |
-| 3 | dateTime "month 0 out of range" | EXIficient 또는 rexi, 조사 중 | J→R 117, R→J 110 |
-| 4 | 같은 구현끼리도 내용 다름, `DataPlan` 요소 순서 오류 | 조사 중 | J→J 6, R→R 6 |
+| C (exip) | 2580/2580 | 2461/2580 | 2580/2580 |
+| Java (EXIficient) | 2461/2580 | 2580/2580 | 2461/2580 |
+| Rust (rexi) | 2580/2580 | 2461/2580 | 2580/2580 |
 
-- **자동 시험:** `tests/test_exi_interop.py`는 결함을 고칠 때까지 필수 필드 문서(`--corpus minimal`)만 확인
+- **바이트 일치:** C–Rust 2580/2580, C–Java·Java–Rust 2461/2580
+- **남은 실패 119건:** 모두 EXIficient가 낀 방향. EXIficient 결함(아래 4번)
+- **발견한 결함과 조치:**
+
+| # | 결함 | 책임 | 조치 |
+|---|---|---|---|
+| 1 | 음수 `xs:byte`를 큰 양수로 디코딩(-128 → 4294967168). `int + unsigned int`가 부호 없는 계산 | exip | 패치(부호 있는 합) |
+| 2 | ASCII가 아닌 문자(예: 패턴 `[ -~\xa0-\xff]`)를 바이트 단위로 처리, 길이를 바이트로 셈 | exip | 패치: 값은 UTF-8로 보관, 스트림에는 코드 포인트와 코드 포인트 수(EXI 1.0 7.1.10) |
+| 3 | Strict에서 `xsi:type`으로 바꾼 타입에 하위 타입이 있으면 첫 이벤트 코드가 1비트 김. 표준은 `AT(xsi:type)`을 요소 문법에만 추가(EXI 1.0 8.5.4.4.2) | exip | 패치(`typeCast` 표시) |
+| 4 | 선택 요소 뒤의 `maxOccurs` 상한 반복 요소를 상한까지 쓰면 상한이 사라진 문법으로 코드가 어긋남(예: `CapabilityTaxonomyType`의 `EA` 2회). rexi에서 "month 0 out of range" 등으로 드러남 | EXIficient 1.0.7 | 고치지 않음. exip·rexi는 표준대로 같은 바이트 |
+| 5 | 같은 구현끼리도 내용 다름 | 시험 문서 생성기 | `collapse` 타입 값에 연속 공백을 넣던 것 수정 |
+
+- **자동 시험:** `tests/test_exi_interop.py`
+  - 필수 필드 문서 860건: 준비된 모든 구현
+  - 2,580건 전체: exip와 rexi(EXIficient는 4번 결함 때문에 제외)
 
 ## 5. 다시 검토할 조건
 - rexi가 `datatypeRepresentationMap`과 제한 문자 집합 전체를 지원하게 될 때: C 코덱 교체 후보
@@ -102,10 +115,10 @@
 ```
 $env:RUSTUP_HOME="third_party\rust\rustup"; $env:CARGO_HOME="third_party\rust\cargo"; $env:CARGO_TARGET_DIR="third_party\rexi_bridge_target"
 third_party\rust\cargo\bin\cargo.exe build --release --manifest-path tools\rexi_bridge\Cargo.toml
-uv run python tools/exi_interop.py [--impls cjr] [--limit N] [--keep]
+uv run python tools/exi_interop.py [--corpus minimal|rich|all] [--impls cjr] [--limit N] [--keep]
 ```
 
-- 자동 시험: `tests/test_exi_interop.py`(준비된 구현으로 실행, 없으면 건너뜀), `tests/test_exi_rcs.py`(Java 없이 기준 파일로 확인)
+- 자동 시험: `tests/test_exi_interop.py`(준비된 구현으로 실행, 없으면 건너뜀. 범위는 4절), `tests/test_exi_rcs.py`(Java 없이 기준 파일로 확인)
 
 ## 출처
 - [W3C EXI 구현 목록](https://www.w3.org/XML/EXI/), [EXI 1.0 2판](https://www.w3.org/TR/exi/)

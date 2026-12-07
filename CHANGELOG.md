@@ -12,6 +12,7 @@
 
 ## 미출시
 
+- [기능] 2026-12-07 exip 결함 3종 수정(`tools/build_exi.py` PATCHES, `agra_rcs_*`): 음수 `xs:byte` 디코딩, 비ASCII 문자열(값은 UTF-8, 스트림은 코드 포인트), Strict `xsi:type` 뒤 이벤트 코드 1비트 초과(EXI 1.0 8.5.4.4.2). 시험 문서 생성기의 `collapse` 공백 수정. 2,580건 exip↔rexi 4방향·바이트 일치, EXIficient는 자체 문법 결함으로 119건 불일치. 깨진 데이터 5만 건 충돌·할당 오류 없음. 자동 시험에 2,580건 exip·rexi 대조 추가, 전체 시험 149개 통과 — 문서 영향: docs/exi_survey.md#선택-필드-포함-대조---corpus-rich, docs/dms_gateway.md#알려진-결함과-적용한-패치-toolsbuild_exipy의-patches, README.md, docs/setup.md — 반영: ☑
 - [확인] 2026-12-07 선택 필드 포함 EXI 대조(`tools/exi_interop.py --corpus rich`, 2,580건, 제한 문자 집합 패턴 150/150): exip 음수 `xs:byte` 디코딩·비ASCII 문자열 결함, EXIficient↔rexi dateTime 불일치, 같은 구현 내 내용 차이 발견. 자동 시험은 필수 필드 문서로 유지 — 문서 영향: docs/exi_survey.md#선택-필드-포함-대조---corpus-rich, docs/dms_gateway.md#제약 — 반영: ☑
 - [확인] 2026-12-07 LACAL-000006 수정: XML에 쓸 수 없는 문자(제어 문자, NUL)가 든 값을 `-ERR Invalid-Message`로 응답(서버 커밋 `4f77382`) — 문서 영향: docs/compliance.md#4-해석과-설정에-따른-동작 — 반영: ☑
 - [확인] 2026-12-07 LACAL-000008/009 주제별 메시지 묶음(`topic_messages`): 묶인 주제는 목록에 없는 메시지의 PUB·SUB를 `-ERR Illegal-State`로 거부, 묶지 않은 주제는 모든 메시지 허용(서버 커밋 `4f77382`) — 문서 영향: docs/compliance.md#4-해석과-설정에-따른-동작 — 반영: ☑

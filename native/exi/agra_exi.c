@@ -1167,17 +1167,81 @@ void agra_rcs_end(Index newTypeId, uint32_t content)
     st->by_type[newTypeId] = GET_EXI_TYPE(content) == VALUE_TYPE_STRING ? st->pending : NULL;
 }
 
-/* exip hook: characters of a string-table miss of a value of simple type typeId. */
+/* String values are kept as UTF-8 inside exip (its ASCII string module holds one byte per character), while
+ * EXI counts and writes Unicode code points (EXI 1.0 7.1.10). The helpers below convert at the stream. */
+
+/* Next code point of s at *pos, or (uint32_t)-1 for malformed UTF-8. */
+static uint32_t utf8_next(const String* s, Index* pos)
+{
+    const unsigned char* p = (const unsigned char*)s->str + *pos;
+    Index left = s->length - *pos;
+    uint32_t cp;
+    Index n, k;
+    if (p[0] < 0x80) { *pos += 1; return p[0]; }
+    if (p[0] >= 0xC2 && p[0] <= 0xDF) { n = 2; cp = p[0] & 0x1Fu; }
+    else if (p[0] >= 0xE0 && p[0] <= 0xEF) { n = 3; cp = p[0] & 0x0Fu; }
+    else if (p[0] >= 0xF0 && p[0] <= 0xF4) { n = 4; cp = p[0] & 0x07u; }
+    else return (uint32_t)-1;
+    if (left < n) return (uint32_t)-1;
+    for (k = 1; k < n; k++) {
+        if ((p[k] & 0xC0) != 0x80) return (uint32_t)-1;
+        cp = (cp << 6) | (p[k] & 0x3Fu);
+    }
+    if ((n == 3 && cp < 0x800) || (n == 4 && (cp < 0x10000 || cp > 0x10FFFF)) || (cp >= 0xD800 && cp <= 0xDFFF))
+        return (uint32_t)-1;
+    *pos += n;
+    return cp;
+}
+
+/* Number of code points of a UTF-8 value (bytes for malformed input, which agra_rcs_encode rejects). */
+Index agra_utf8_count(const String* s)
+{
+    Index pos = 0, n = 0;
+    while (pos < s->length) {
+        if (utf8_next(s, &pos) == (uint32_t)-1) return s->length;
+        n++;
+    }
+    return n;
+}
+
+/* Append code point cp as UTF-8 at *pos (the buffer holds 4 bytes per character). */
+static errorCode utf8_put(String* s, uint32_t cp, Index* pos)
+{
+    char* o = s->str + *pos;
+    if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return EXIP_INVALID_EXI_INPUT;
+    if (cp < 0x80) { o[0] = (char)cp; *pos += 1; }
+    else if (cp < 0x800) { o[0] = (char)(0xC0 | (cp >> 6)); o[1] = (char)(0x80 | (cp & 0x3F)); *pos += 2; }
+    else if (cp < 0x10000) {
+        o[0] = (char)(0xE0 | (cp >> 12)); o[1] = (char)(0x80 | ((cp >> 6) & 0x3F)); o[2] = (char)(0x80 | (cp & 0x3F));
+        *pos += 3;
+    } else {
+        o[0] = (char)(0xF0 | (cp >> 18)); o[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+        o[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); o[3] = (char)(0x80 | (cp & 0x3F));
+        *pos += 4;
+    }
+    return EXIP_OK;
+}
+
+/* exip hook: a string-table miss of a value of simple type typeId: length + 2, then the characters, through
+ * the type's restricted character set when it has one. */
 errorCode agra_rcs_encode(EXIStream* strm, const String* s, Index typeId)
 {
     errorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;
     const struct rcs_set* set = rcs_of(typeId);
-    Index i, pos = 0;
-    if (!set) return encodeStringOnly(strm, s);
-    for (i = 0; i < s->length; i++) {
-        uint32_t cp = (unsigned char)s->str[pos];
+    Index pos = 0, n = 0;
+    while (pos < s->length) {
+        if (utf8_next(s, &pos) == (uint32_t)-1) return EXIP_INVALID_STRING_OPERATION;
+        n++;
+    }
+    TRY(encodeUnsignedInteger(strm, (UnsignedInteger)n + 2));
+    pos = 0;
+    while (pos < s->length) {
+        uint32_t cp = utf8_next(s, &pos);
         uint32_t* hit;
-        pos++;
+        if (!set) {
+            TRY(encodeUnsignedInteger(strm, (UnsignedInteger)cp));
+            continue;
+        }
         hit = (uint32_t*)bsearch(&cp, set->cp, set->n, sizeof(uint32_t), cmp_u32);
         if (hit) {
             TRY(encodeNBitUnsignedInteger(strm, set->bits, (unsigned int)(hit - set->cp)));
@@ -1189,28 +1253,30 @@ errorCode agra_rcs_encode(EXIStream* strm, const String* s, Index typeId)
     return EXIP_OK;
 }
 
+/* exip hook: len characters of a value of typeId into s (allocated with 4 bytes per character), as UTF-8. */
 errorCode agra_rcs_decode(EXIStream* strm, Index len, String* s, Index typeId)
 {
     errorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;
     const struct rcs_set* set = rcs_of(typeId);
     Index i, pos = 0;
-    if (!set) return decodeStringOnly(strm, len, s);
-    s->length = len;
     for (i = 0; i < len; i++) {
-        unsigned int idx = 0;
+        UnsignedInteger v = 0;
         uint32_t cp;
-        TRY(decodeNBitUnsignedInteger(strm, set->bits, &idx));
-        if (idx < set->n)
-            cp = set->cp[idx];
-        else if (idx == set->n) {
-            UnsignedInteger v = 0;
-            TRY(decodeUnsignedInteger(strm, &v));
-            if (v > 0x10FFFF) return EXIP_INVALID_EXI_INPUT;
-            cp = (uint32_t)v;
-        } else
-            return EXIP_INVALID_EXI_INPUT;
-        TRY(writeCharToString(s, cp, &pos));
+        if (set) {
+            unsigned int idx = 0;
+            TRY(decodeNBitUnsignedInteger(strm, set->bits, &idx));
+            if (idx < set->n) {
+                TRY(utf8_put(s, set->cp[idx], &pos));
+                continue;
+            }
+            if (idx != set->n) return EXIP_INVALID_EXI_INPUT;
+        }
+        TRY(decodeUnsignedInteger(strm, &v));
+        if (v > 0x10FFFF) return EXIP_INVALID_EXI_INPUT;
+        cp = (uint32_t)v;
+        TRY(utf8_put(s, cp, &pos));
     }
+    s->length = pos;
     return EXIP_OK;
 }
 

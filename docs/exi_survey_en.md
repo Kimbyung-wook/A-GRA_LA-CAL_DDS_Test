@@ -6,7 +6,7 @@
 - **Reference implementations:** EXIficient 1.0.7 (Java), rexi 0.3.1 (Rust)
 - **Result (DTRs off, 2026-12-07):**
   - 860 messages with required members only: the three implementations exchange all of them in all nine directions, and their encoders write byte-identical streams
-  - 1,720 documents with optional members: four defects found, being fixed (section 4)
+  - 2,580 documents including those with optional members: exip and rexi exchange all of them in all four directions with byte-identical streams; EXIficient fails 119 because of its own grammar defect (section 4)
 
 ## 1. Requirements
 
@@ -72,16 +72,29 @@
 
 ### Run with optional members (`--corpus rich`)
 - **Documents:** two per message (seeds 1, 2) with optional members, choices, two array items and varied strings matching the patterns → 1,720 documents; 150/150 restricted-character-set patterns used
-- **Result (2,580 documents including the 860 required-only ones):**
+- **Result (2,580 documents including the 860 required-only ones, after the fixes):**
 
-| # | Defect | Where | Failing directions (count) |
+| Encoder ↓ / decoder → | C (exip) | Java (EXIficient) | Rust (rexi) |
 |---|---|---|---|
-| 1 | Negative `xs:byte` decoded as a large positive number (-128 → 4294967168) | exip decoder | C→C 16, J→C 12, R→C 15 |
-| 2 | Non-ASCII characters (e.g. pattern `[ -~ -ÿ]`) handled as UTF-8 bytes | exip strings | C→J 116, J→C 139, R→C 23, some C→R |
-| 3 | dateTime "month 0 out of range" | EXIficient or rexi, under investigation | J→R 117, R→J 110 |
-| 4 | Content differs even within one implementation; `DataPlan` element order error | under investigation | J→J 6, R→R 6 |
+| C (exip) | 2580/2580 | 2461/2580 | 2580/2580 |
+| Java (EXIficient) | 2461/2580 | 2580/2580 | 2461/2580 |
+| Rust (rexi) | 2580/2580 | 2461/2580 | 2580/2580 |
 
-- **Automated test:** `tests/test_exi_interop.py` checks only the required-only documents (`--corpus minimal`) until the defects are fixed
+- **Byte-identical:** C–Rust 2580/2580, C–Java and Java–Rust 2461/2580
+- **Remaining 119 failures:** all in directions involving EXIficient; EXIficient defect (4 below)
+- **Defects found and actions:**
+
+| # | Defect | Owner | Action |
+|---|---|---|---|
+| 1 | Negative `xs:byte` decoded as a large positive number (-128 → 4294967168); `int + unsigned int` is unsigned | exip | Patched (signed sum) |
+| 2 | Non-ASCII characters (e.g. pattern `[ -~\xa0-\xff]`) handled byte by byte, lengths counted in bytes | exip | Patched: values kept as UTF-8, written as code points with code-point lengths (EXI 1.0 7.1.10) |
+| 3 | Strict: after `xsi:type` selects a type that has sub-types, the first event code was one bit longer; the standard adds `AT(xsi:type)` to element grammars only (EXI 1.0 8.5.4.4.2) | exip | Patched (`typeCast` marker) |
+| 4 | A repeating element with bounded `maxOccurs` after an optional sibling, used up to its bound, desynchronizes the stream because the bound is lost in the grammar (e.g. `EA` twice in `CapabilityTaxonomyType`); shows up in rexi as "month 0 out of range" and similar | EXIficient 1.0.7 | Not fixed; exip and rexi follow the standard with identical bytes |
+| 5 | Content differed even within one implementation | Test document generator | Fixed: it put double spaces into values of `collapse` types |
+
+- **Automated test:** `tests/test_exi_interop.py`
+  - 860 required-only documents: every available implementation
+  - all 2,580 documents: exip and rexi (EXIficient left out because of defect 4)
 
 ## 5. When to reconsider
 - rexi supports `datatypeRepresentationMap` and all Restricted Character Sets: candidate to replace the C codec
@@ -102,10 +115,10 @@ All reference implementations live in the git-ignored `third_party/`.
 ```
 $env:RUSTUP_HOME="third_party\rust\rustup"; $env:CARGO_HOME="third_party\rust\cargo"; $env:CARGO_TARGET_DIR="third_party\rexi_bridge_target"
 third_party\rust\cargo\bin\cargo.exe build --release --manifest-path tools\rexi_bridge\Cargo.toml
-uv run python tools/exi_interop.py [--impls cjr] [--limit N] [--keep]
+uv run python tools/exi_interop.py [--corpus minimal|rich|all] [--impls cjr] [--limit N] [--keep]
 ```
 
-- Automated tests: `tests/test_exi_interop.py` (runs with whichever implementations are set up, skipped otherwise), `tests/test_exi_rcs.py` (fixtures, no Java needed)
+- Automated tests: `tests/test_exi_interop.py` (runs with whichever implementations are set up, skipped otherwise; scope in section 4), `tests/test_exi_rcs.py` (fixtures, no Java needed)
 
 ## Sources
 - [W3C EXI implementations](https://www.w3.org/XML/EXI/), [EXI 1.0 Second Edition](https://www.w3.org/TR/exi/)

@@ -247,15 +247,26 @@ class RichBuilder(SkeletonBuilder):
             self.rng.shuffle(regexps)  # a type may have several patterns (their union is its alphabet)
             for regex in regexps:
                 for _ in range(20):
-                    s = _sample(regex, n_min, self.rng)
+                    s = _normalize_ws(stype, _sample(regex, n_min, self.rng))
                     if s is not None and stype.is_valid(s):
                         self.patterns_used.add(regex)
                         return s
             return super()._string(stype)
         hi = int(n_max) if n_max is not None else max(n_min, 12)
         n = self.rng.randint(n_min, max(n_min, min(hi, n_min + 11)))
-        s = "".join(self.rng.choice(_TEXT) for _ in range(n))
+        s = _normalize_ws(stype, "".join(self.rng.choice(_TEXT) for _ in range(n)))
         return s if stype.is_valid(s) else super()._string(stype)
+
+
+def _normalize_ws(stype, s: str | None) -> str | None:
+    """Apply the type's whiteSpace facet, so the document holds the value an EXI decoder gives back
+    (EXIficient and rexi encode the normalized value: "a  b" of a collapse type comes back as "a b")."""
+    ws = getattr(stype, "white_space", None)
+    if s is None or ws not in ("replace", "collapse"):
+        return s
+    for c in "\t\n\r":
+        s = s.replace(c, " ")
+    return " ".join(s.split()) if ws == "collapse" else s
 
 
 _TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_.,:/()"
