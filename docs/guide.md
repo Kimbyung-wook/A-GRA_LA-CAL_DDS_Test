@@ -112,7 +112,8 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 
 ## 7. 남은 과제
 - 서버 간 `CalEnvelope`의 EXI 페이로드(`encoding` 3)
-- DMS 게이트웨이(`dms/gateway.py`)의 다른 EXI 구현·원본 IDL과의 상호운용 확인
+- exip의 제한 문자 집합 구현: 없으면 다른 EXI 구현과 통하지 않음(2026-12-07 EXIficient 시험 0/860, [dms_gateway.md](dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy))
+- 원본 IDL과의 상호운용 확인(원본을 구하지 못함)
 - DDS-Security(mTLS): 보안 플러그인이 포함된 Cyclone DDS 빌드 필요
 - 서버 간 Subscription Group 조정(현재는 서버마다 한 번씩 전달)
 - rqt_graph 스타일 그래프 웹 UI(데이터 계약은 [graph_api.md](graph_api.md)로 고정됨)

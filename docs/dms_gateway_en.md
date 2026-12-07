@@ -53,6 +53,7 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address
 * **Trusts its input.** Table indices and lengths read from the stream are used unchecked. The paths found so far are patched, but unchecked paths may remain.
 * **No overlapping calls on one handle.** Stream processing modifies the shared schema tables, so `ExiCodec` serializes calls with a lock.
 * **No debug mode.** exip's debug mode prints errors and ends the process through `assert()`, so the build turns `EXIP_DEBUG` off.
+* **No Restricted Character Sets.** Strings with `xs:pattern` are encoded differently from the standard, so other EXI implementations cannot read them (see "Interoperability check").
 * **Cannot write a datatypeRepresentationMap** in the header, so both ends must agree on the DTR settings out of band.
 
 ### Known defects and applied patches (`PATCHES` in `tools/build_exi.py`)
@@ -63,6 +64,7 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address
 | Enumeration index advanced on every facet | Heap overrun | Advance only on enumerations |
 | No range check on table indices from the stream | Out-of-bounds reads | Rejected as errors |
 | String and binary lengths allocated unchecked and leaked on failure | Corrupted input allocated tens of GB and leaked, then `exip error 6` (memory allocation failure); the PC slowed down and other programs crashed during tests | Lengths above the remaining input rejected before allocation, buffer freed on failure (2026-12-07) |
+| Restricted Character Sets not implemented (`TODO`) | Incompatible with other EXI implementations on all 860 messages (found with EXIficient, 2026-12-07) | **Not fixed** |
 | String-table misses add to shared tables and restoring them is unreliable | Heap corruption under fuzzing | A miss in a strict schema-informed stream is rejected as invalid input |
 
 The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather than fix a defect.
@@ -101,7 +103,7 @@ The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather th
 | `grammar generation failed` | Regenerate the schema EXI files (`tools/build_exi.py`). If the schema changed, look for a new facet exip cannot handle |
 | `EXI decoder process ended while decoding` or `timed out` in the log, crashes or timeouts rising in `IsolatedExiDecoder.stats` | exip crashed or hung inside the worker. The message was dropped and the worker restarts. Save the received data to reproduce it |
 | The gateway or test process exits suddenly without a message | A possible out-of-bounds access inside the DLL. Save the received data to reproduce it and rerun the corrupted-stream test with several seeds |
-| Decoding differs from another implementation | DTR settings (both ends must agree). Interoperability with other implementations has never been verified |
+| Another implementation cannot decode, or results differ | Currently incompatible because Restricted Character Sets are missing (see "Interoperability check"); after that, the DTR settings (both ends must agree) |
 | Odd results when used from several threads | Whether all calls go through the same `ExiCodec` (lock) rather than separate handles |
 | A fixed defect returns on another PC | `native/exi/build/` is not in git; check that the PC rebuilt it |
 
@@ -110,6 +112,19 @@ The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather th
 * After changing the decoder, run the corrupted-stream test (`test_corrupted_streams_do_not_break_the_codec` in `tests/test_dms_exi.py`, 3,000 cases with a fixed seed), then run more cases with other seeds while watching memory use. The fixed-seed test covers only part of the input space.
 * Since 2026-12-07 data received over the air is decoded in a separate, memory-capped process ("Isolated receive decoding"). `--in-process-decode` turns this protection off.
 
+## Interoperability check with another EXI implementation (`tools/exi_interop.py`)
+* **2026-12-07 result: exip and EXIficient 1.0.7 (Java) are incompatible on all 860 A-GRA messages**, 0/860 in both directions (C -> Java and Java -> C, DTRs off).
+* **Cause:** exip 0.5.4 does not implement the EXI Restricted Character Sets (`TODO` in `streamEncode.c` and `streamDecode.c`). The standard encodes strings whose characters are limited by `xs:pattern` as indices into that character set; exip writes them as plain strings. The A-GRA schema has 173 `xs:pattern` facets, including `SchemaVersion` (`UCI_SchemaVersionStringType`) in every message header, so every message is affected. Both encoders produce the same bytes up to that value (byte 45).
+* **Impact:** our implementation talks to itself, but cannot exchange over-the-air messages with a standards-conforming EXI implementation.
+* **Running it again:** put a JDK and the EXIficient jars in git-ignored folders, then run the script.
+  * JDK: Eclipse Temurin 25.0.5.1 (LTS, the latest LTS as of 2026-12-07) unpacked into `third_party/jdk/` (official SHA-256 checked)
+  * jars: from Maven Central into `third_party/exificient-1.0.7/` (official SHA-1 checked): `exificient`, `exificient-core`, `exificient-grammars` 1.0.7, `xercesImpl` 2.12.2, `xml-apis` 1.4.01, `slf4j-api` and `slf4j-nop` 2.0.6, `xmlpull` 1.1.3.1. EXIficient is an MIT-licensed implementation by Siemens AG and runs on Java 8 or later.
+  ```
+  uv run python tools/exi_interop.py [--dtr] [--limit N] [--keep]
+  ```
+  * On the Java side `tools/exificient/ExiBridge.java` encodes and decodes whole folders with the same grammar XSD (`grammar_xsd`) and settings (strict, bit-packed, options in header, no cookie).
+* **Original IDL:** the A-GRA ICD gives only the name `MA_DataPayloadWrapper` and the `EncodedPayload` field, and no IDL file exists in any of the 25 Open Arsenal repositories (file-name search, 2026-12-07). There is still nothing to compare against.
+
 ## Limits
-* Interoperability with other EXI implementations and with the original IDL is not verified (neither could be obtained for comparison).
+* Not compatible with other EXI implementations (exip lacks Restricted Character Sets; see the interoperability check above). Interoperability with the original IDL is not verified because there is no original to compare against.
 * EXI has no integrity check, so a corrupted stream can still decode: validate the result against the XSD. Non-strict streams and QNames outside the schema are rejected.

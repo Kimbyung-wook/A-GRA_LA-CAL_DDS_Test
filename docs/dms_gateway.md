@@ -53,6 +53,7 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <주소>
 * **입력을 믿도록 만들어졌습니다.** 스트림에 적힌 테이블 번호와 길이를 검사하지 않고 씁니다. 지금까지 찾은 곳은 패치로 막았지만, 검사하지 않은 경로가 더 남아 있을 수 있습니다.
 * **한 핸들에서 호출이 겹치면 안 됩니다.** 스트림을 처리하는 동안 공유 스키마 테이블을 고치기 때문입니다. `ExiCodec`이 lock으로 호출을 차례로 처리합니다.
 * **디버그 모드는 쓰지 않습니다.** exip의 디버그 모드는 오류를 출력하고 `assert()`로 프로세스를 끝내므로, 빌드 때 `EXIP_DEBUG`를 끕니다.
+* **제한 문자 집합(Restricted Character Set)을 구현하지 않았습니다.** `xs:pattern`이 있는 문자열을 표준과 다르게 인코딩하므로 다른 EXI 구현과 호환되지 않습니다("다른 EXI 구현과의 상호운용 시험").
 * **헤더에 datatypeRepresentationMap을 쓰지 못합니다.** 그래서 DTR 설정은 양단이 따로 맞춰야 합니다.
 
 ### 알려진 결함과 적용한 패치 (`tools/build_exi.py`의 `PATCHES`)
@@ -63,6 +64,7 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <주소>
 | 열거형 번호가 모든 제약에서 증가 | 힙 메모리 넘침 | 열거형에서만 증가하도록 수정 |
 | 스트림의 테이블 번호 범위 검사 없음 | 범위 밖 메모리 읽기 | 오류로 거부 |
 | 문자열·바이너리 길이 검사 없이 할당, 실패 시 해제 안 함 | 깨진 입력에서 수십 GB 할당과 누수, 이어서 `exip error 6`(메모리 할당 실패). 시험 중 PC가 느려지고 다른 프로그램이 비정상 종료 | 남은 입력보다 긴 길이는 할당 전에 거부, 실패 시 해제(2026-12-07) |
+| 제한 문자 집합 미구현(`TODO`) | 다른 EXI 구현과 860종 모두 비호환(2026-12-07 EXIficient로 확인) | **미수정** |
 | 문자열 테이블 miss 때 공유 테이블에 추가하고 복원이 불안정 | 깨진 데이터 시험에서 힙 손상 | Strict 스키마 스트림의 miss는 잘못된 입력으로 거부 |
 
 DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 수정이 아니라 기능 추가입니다.
@@ -101,7 +103,7 @@ DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 �
 | `grammar generation failed` | 스키마 EXI 파일 재생성(`tools/build_exi.py`). 스키마가 바뀌었다면 exip가 처리하지 못하는 새 제약이 있는지 확인 |
 | 로그에 `EXI decoder process ended while decoding` 또는 `timed out`, `IsolatedExiDecoder.stats`의 crashes·timeouts 증가 | 작업 프로세스 안에서 exip가 죽거나 멈춘 것. 해당 메시지는 버려지고 작업 프로세스는 다시 뜸. 받은 데이터를 저장해 재현 |
 | 게이트웨이나 시험 프로세스가 메시지 없이 갑자기 종료 | DLL 안의 범위 밖 접근 가능성. 받은 데이터를 저장해 재현하고, 깨진 데이터 시험을 여러 시드로 다시 실행 |
-| 다른 구현과 디코딩 결과가 다름 | DTR 설정(양단 합의 필요). 다른 구현과의 상호운용은 확인한 적 없음 |
+| 다른 구현과 디코딩이 안 되거나 결과가 다름 | 제한 문자 집합 미구현으로 지금은 비호환("다른 EXI 구현과의 상호운용 시험"). 그다음 DTR 설정(양단 합의 필요) |
 | 여러 스레드에서 쓸 때 결과가 이상함 | 같은 `ExiCodec`을 거치는지(lock), 핸들을 따로 만들지 않았는지 |
 | 고친 결함이 다른 PC에서 다시 나타남 | `native/exi/build/`는 git에 없으므로 그 PC에서 다시 빌드했는지 확인 |
 
@@ -110,6 +112,19 @@ DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 �
 * 디코더를 고치면 깨진 데이터 시험(`tests/test_dms_exi.py`의 `test_corrupted_streams_do_not_break_the_codec`, 고정 시드 3천 건)을 돌리고, 시드를 바꿔 더 많이 돌리면서 메모리 사용량도 함께 봅니다. 고정 시드 시험은 일부 입력만 확인합니다.
 * 무선 구간에서 받은 데이터는 2026-12-07부터 메모리 상한이 있는 별도 프로세스에서 디코딩합니다("수신 디코딩 분리"). `--in-process-decode`로 끄면 이 보호가 없어집니다.
 
+## 다른 EXI 구현과의 상호운용 시험 (`tools/exi_interop.py`)
+* **2026-12-07 결과: exip와 EXIficient 1.0.7(Java) 사이에 A-GRA 메시지 860종 모두 호환되지 않음.** C→Java, Java→C 모두 0/860입니다(`DTR` 끔).
+* **원인:** exip 0.5.4가 EXI 표준의 제한 문자 집합(Restricted Character Set)을 구현하지 않았습니다(`streamEncode.c`, `streamDecode.c`의 `TODO`). 표준은 `xs:pattern`으로 허용 문자가 정해진 문자열을 그 문자 집합 안의 번호로 인코딩하라고 정하지만, exip는 일반 문자열로 인코딩합니다. A-GRA 스키마에는 `xs:pattern`이 173곳 있고, 모든 메시지 헤더의 `SchemaVersion`(`UCI_SchemaVersionStringType`)이 여기에 해당하므로 모든 메시지가 영향을 받습니다. 두 구현의 출력은 이 값 직전(45번째 바이트)까지 같습니다.
+* **영향:** 우리 구현끼리는 서로 통하지만, 표준을 따르는 다른 EXI 구현과는 무선 구간에서 메시지를 주고받을 수 없습니다.
+* **다시 돌리기:** JDK와 EXIficient jar를 git 제외 폴더에 둔 뒤 실행합니다.
+  * JDK: Eclipse Temurin 25.0.5.1(LTS, 2026-12-07 기준 최신 LTS)을 `third_party/jdk/`에 압축 해제(공식 SHA-256 확인)
+  * jar: Maven Central에서 `exificient`, `exificient-core`, `exificient-grammars` 1.0.7, `xercesImpl` 2.12.2, `xml-apis` 1.4.01, `slf4j-api`·`slf4j-nop` 2.0.6, `xmlpull` 1.1.3.1을 `third_party/exificient-1.0.7/`에(공식 SHA-1 확인). EXIficient는 Siemens AG가 만든 MIT 라이선스 구현이며 Java 8 이상에서 동작합니다.
+  ```
+  uv run python tools/exi_interop.py [--dtr] [--limit N] [--keep]
+  ```
+  * Java 쪽은 `tools/exificient/ExiBridge.java`가 같은 문법용 XSD(`grammar_xsd`)와 같은 설정(Strict, 비트 단위, 헤더에 옵션, 쿠키 없음)으로 폴더 단위 인코딩·디코딩을 합니다.
+* **원본 IDL:** A-GRA ICD에는 `MA_DataPayloadWrapper`라는 이름과 `EncodedPayload` 필드만 있고, IDL 파일은 Open Arsenal 저장소 25곳 어디에도 없습니다(2026-12-07 파일 이름 검색). 대조할 상대가 없어 여전히 확인할 수 없습니다.
+
 ## 제약
-* 다른 EXI 구현 및 원본 IDL과의 상호운용은 확인하지 못했습니다(대조할 구현과 원본을 구하지 못함).
+* 다른 EXI 구현과는 호환되지 않습니다(exip의 제한 문자 집합 미구현, 위 상호운용 시험). 원본 IDL과의 상호운용은 대조할 원본이 없어 확인하지 못했습니다.
 * EXI에는 무결성 검사가 없어 손상된 스트림도 복호될 수 있으므로 복호 결과는 XSD로 검증해야 합니다. Strict가 아닌 스트림과 스키마에 없는 QName은 거부합니다.

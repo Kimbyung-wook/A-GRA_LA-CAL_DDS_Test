@@ -112,7 +112,8 @@ Note: comparing timestamps across hosts needs clock synchronization (PTP or simi
 
 ## 7. Open items
 - EXI payloads (`encoding` 3) in the server-to-server `CalEnvelope`
-- Interoperability of the DMS gateway (`dms/gateway.py`) with other EXI implementations and the original IDL
+- Restricted Character Sets in exip: without them other EXI implementations cannot interoperate (EXIficient check 0/860 on 2026-12-07, [dms_gateway_en.md](dms_gateway_en.md#interoperability-check-with-another-exi-implementation-toolsexi_interoppy))
+- Interoperability with the original IDL (no original available)
 - DDS-Security (mTLS): needs a Cyclone DDS build that includes the security plugins
 - Subscription Group coordination across servers (today each server delivers once)
 - rqt_graph-style web UI for the graph (the data contract is fixed in [graph_api_en.md](graph_api_en.md))

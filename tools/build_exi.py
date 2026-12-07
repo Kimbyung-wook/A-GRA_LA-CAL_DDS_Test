@@ -50,7 +50,8 @@ PATCHES = [
         "\t\t\t\t{\n\t\t\t\t\tdt_val->fSecs.value = dt_val->fSecs.value*10 + tmp;",
     ),
     # xs:whiteSpace facets (29 in A-GRA 6.0a) made grammar generation fail. EXI grammars and datatype
-    # representations do not depend on whiteSpace, so ignore it as exip already does for xs:pattern.
+    # representations do not depend on whiteSpace, so ignore it like xs:pattern. Note that exip ignoring
+    # xs:pattern is itself a gap: EXI derives Restricted Character Sets from patterns (docs/dms_gateway.md).
     (
         "src/grammarGen/src/treeTableToGrammars.c",
         "\t\t\tSET_TYPE_FACET(newSimpleType.content, TYPE_FACET_WHITE_SPACE);\n\t\t\treturn EXIP_NOT_IMPLEMENTED_YET;",
