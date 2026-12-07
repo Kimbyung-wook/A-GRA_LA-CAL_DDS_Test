@@ -70,7 +70,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 | `dms/exi_worker.py` | 무선 수신 EXI를 메모리 상한이 있는 별도 프로세스에서 디코딩 |
 | `dms/exi_rcs.py` | XSD 패턴에서 EXI 제한 문자 집합 계산(exip 패치가 사용) |
 | `tools/exi_interop.py`, `tools/exificient/` | Java EXIficient와의 네 방향 상호운용 시험, 문자 집합 기준값 추출 |
-| `docs/images/*.svg` | README와 문서의 구조 그림(archify로 작성, 원본 후보는 git 제외 `.archify/`) |
+| `docs/images/*.svg` | README와 문서의 구조 그림(archify로 작성, 원본 후보는 git 제외 `.archify/`). `lacal_test_structure.svg`는 내보낸 뒤 `tools/svg_legend_box.py`로 범례를 우상단 상자로 옮김 |
 | `scripts/*.ps1` | 설치, 시험, 오프라인 패키지 준비([setup.md](setup.md)) |
 
 시퀀스 다이어그램: [sequence_dms.png](sequence_dms.png) (원본 [sequence_dms.drawio](sequence_dms.drawio), `tools/gen_sequence_drawio.py`로 생성)

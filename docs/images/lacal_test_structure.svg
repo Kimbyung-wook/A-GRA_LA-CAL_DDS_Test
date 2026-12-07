@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 890 632" role="img" lang="ko" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="--flow-cycle: 4.503s; width: 890px; height: 632px; min-width: 0px;" width="890" height="632" xmlns="http://www.w3.org/2000/svg"><style>
+<svg viewBox="0 0 790 576" role="img" lang="ko" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="--flow-cycle: 4.503s; width: 790px; height: 576px; min-width: 0px;" width="790" height="576" xmlns="http://www.w3.org/2000/svg"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -577,7 +577,7 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
 svg[data-theme="light"] { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
 svg[data-theme="dark"] { --bg: #020617; --grid: #1e293b; --canvas-dot: rgba(148, 163, 184, 0.16); --text: #ffffff; --text-muted: #94a3b8; --text-dim: #475569; --text-faint: #7d8da1; --panel: rgba(15, 23, 42, 0.5); --panel-border: #1e293b; --lane-fill: rgba(15, 23, 42, 0.22); --lane-stroke: #334155; --arrow: #94a3b8; --arrow-emphasis: #34d399; --arrow-security: #e28295; --arrow-dashed: #9d8df1; --edge-label: #94a3b8; --mask: #0f172a; --frontend-fill: rgba(8, 51, 68, 0.4); --frontend-stroke: #22d3ee; --backend-fill: rgba(6, 78, 59, 0.4); --backend-stroke: #34d399; --database-fill: rgba(76, 29, 149, 0.4); --database-stroke: #a78bfa; --cloud-fill: rgba(120, 53, 15, 0.3); --cloud-stroke: #fbbf24; --security-fill: rgba(136, 19, 55, 0.4); --security-stroke: #fb7185; --messagebus-fill: rgba(251, 146, 60, 0.3); --messagebus-stroke: #fb923c; --external-fill: rgba(30, 41, 59, 0.5); --external-stroke: #94a3b8; --toolbar-bg: rgba(15, 23, 42, 0.8); --toolbar-border: #334155; --toolbar-text: #e2e8f0; --toolbar-hover: rgba(15, 23, 42, 0.95); --toolbar-menu-bg: #0f172a; --reader-accent: #077f9c; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
 rect.c-bg-rect { fill: var(--bg); }
-</style><rect x="0" y="0" width="890" height="632" class="c-bg-rect"/><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="790" height="576" class="c-bg-rect"/><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -989,173 +989,162 @@ opened. The complete license is preserved in
         <rect width="100%" height="100%" fill="url(#grid)"/>
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="본 프로젝트 구현 (server/): OMS 플랫폼 역할" x="240" y="170" width="270" height="394" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="본 프로젝트 구현 (server/): OMS 플랫폼 역할" x="140" y="170" width="270" height="394" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 660 232 L 480 232" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="node-a" data-edge-to="server-a" data-edge-label="PUB/SUB · WebSocket owp" data-edge-key="0" data-edge-id="a-pub" data-composition-points="660,232;480,232" data-composition-crossover="halo" data-composition-independent="true" d="M 660 232 L 480 232" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 560 232 L 380 232" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="node-a" data-edge-to="server-a" data-edge-label="PUB/SUB · WebSocket owp" data-edge-key="0" data-edge-id="a-pub" data-composition-points="560,232;380,232" data-composition-crossover="halo" data-composition-independent="true" d="M 560 232 L 380 232" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 375 264 L 375 340" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="server-a" data-edge-to="dds" data-edge-label="CalEnvelope (CDR)" data-edge-key="1" data-edge-id="a-dds" data-composition-points="375,264;375,340" data-composition-crossover="halo" data-composition-independent="true" d="M 375 264 L 375 340" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 275 264 L 275 340" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="server-a" data-edge-to="dds" data-edge-label="CalEnvelope (CDR)" data-edge-key="1" data-edge-id="a-dds" data-composition-points="275,264;275,340" data-composition-crossover="halo" data-composition-independent="true" d="M 275 264 L 275 340" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 375 404 L 375 480" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="dds" data-edge-to="server-b" data-edge-label="CalEnvelope" data-edge-key="2" data-edge-id="dds-b" data-composition-points="375,404;375,480" data-composition-crossover="halo" data-composition-independent="true" d="M 375 404 L 375 480" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 275 404 L 275 480" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="dds" data-edge-to="server-b" data-edge-label="CalEnvelope" data-edge-key="2" data-edge-id="dds-b" data-composition-points="275,404;275,480" data-composition-crossover="halo" data-composition-independent="true" d="M 275 404 L 275 480" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 480 512 L 660 512" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="server-b" data-edge-to="node-b" data-edge-label="MSG · OMS JSON" data-edge-key="3" data-edge-id="b-msg" data-composition-points="480,512;660,512" data-composition-crossover="halo" data-composition-independent="true" d="M 480 512 L 660 512" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 380 512 L 560 512" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="server-b" data-edge-to="node-b" data-edge-label="MSG · OMS JSON" data-edge-key="3" data-edge-id="b-msg" data-composition-points="380,512;560,512" data-composition-crossover="halo" data-composition-independent="true" d="M 380 512 L 560 512" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 286 102 L 286 200" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="harness" data-edge-to="server-a" data-edge-label="CERT 시험 72개" data-edge-key="4" data-edge-id="harness-cert" data-composition-points="286,102;286,200" data-composition-crossover="halo" data-composition-independent="true" d="M 286 102 L 286 200" class="a-default" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 186 102 L 186 200" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="harness" data-edge-to="server-a" data-edge-label="CERT 시험 72개" data-edge-key="4" data-edge-id="harness-cert" data-composition-points="186,102;186,200" data-composition-crossover="halo" data-composition-independent="true" d="M 186 102 L 186 200" class="a-default" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 464 102 L 464 200" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="pytest" data-edge-to="server-a" data-edge-label="자동 시험" data-edge-key="5" data-edge-id="pytest-run" data-composition-points="464,102;464,200" data-composition-crossover="halo" data-composition-independent="true" d="M 464 102 L 464 200" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 364 102 L 364 200" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="pytest" data-edge-to="server-a" data-edge-label="자동 시험" data-edge-key="5" data-edge-id="pytest-run" data-composition-points="364,102;364,200" data-composition-crossover="halo" data-composition-independent="true" d="M 364 102 L 364 200" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
         <g id="node-harness" data-node-id="harness" data-node-label="la-cal-harness" tabindex="0" role="button" aria-label="la-cal-harness 포커스, Open Arsenal 공식 적합성 시험, 아키텍처 구성요소" aria-pressed="false" data-node-kind="external" data-node-sublabel="Open Arsenal 공식 적합성 시험" data-node-context="아키텍처 구성요소">
           <title>la-cal-harness · Open Arsenal 공식 적합성 시험 · 아키텍처 구성요소</title>
-          <rect x="140" y="40" width="190" height="62" rx="8" class="c-mask"/>
-          <rect x="140" y="40" width="190" height="62" rx="8" class="c-external" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(146 46) scale(0.6875)">
+          <rect x="40" y="40" width="190" height="62" rx="8" class="c-mask"/>
+          <rect x="40" y="40" width="190" height="62" rx="8" class="c-external" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 46) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="235" y="69" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">la-cal-harness</text>
-        <text x="235" y="85" class="t-muted" font-size="10.4" text-anchor="middle">Open Arsenal 공식 적합성 시험</text>
+          <text data-node-label="" x="135" y="69" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">la-cal-harness</text>
+        <text x="135" y="85" class="t-muted" font-size="10.4" text-anchor="middle">Open Arsenal 공식 적합성 시험</text>
         </g>
 
         <g id="node-pytest" data-node-id="pytest" data-node-label="pytest 자동 시험" tabindex="0" role="button" aria-label="pytest 자동 시험 포커스, 서버를 시험 안에서 띄움, 아키텍처 구성요소" aria-pressed="false" data-node-kind="external" data-node-sublabel="서버를 시험 안에서 띄움" data-node-context="아키텍처 구성요소">
           <title>pytest 자동 시험 · 서버를 시험 안에서 띄움 · 아키텍처 구성요소</title>
-          <rect x="400" y="40" width="190" height="62" rx="8" class="c-mask"/>
-          <rect x="400" y="40" width="190" height="62" rx="8" class="c-external" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(406 46) scale(0.6875)">
+          <rect x="300" y="40" width="190" height="62" rx="8" class="c-mask"/>
+          <rect x="300" y="40" width="190" height="62" rx="8" class="c-external" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(306 46) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="495" y="69" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">pytest 자동 시험</text>
-        <text x="495" y="85" class="t-muted" font-size="10.5" text-anchor="middle">서버를 시험 안에서 띄움</text>
+          <text data-node-label="" x="395" y="69" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">pytest 자동 시험</text>
+        <text x="395" y="85" class="t-muted" font-size="10.5" text-anchor="middle">서버를 시험 안에서 띄움</text>
         </g>
 
         <g id="node-node-a" data-node-id="node-a" data-node-label="node_a (MA)" tabindex="0" role="button" aria-label="node_a (MA) 포커스, CAL Client · ma_core, 아키텍처 구성요소" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="CAL Client · ma_core" data-node-context="아키텍처 구성요소">
           <title>node_a (MA) · CAL Client · ma_core · 아키텍처 구성요소</title>
-          <rect x="660" y="200" width="190" height="64" rx="8" class="c-mask"/>
-          <rect x="660" y="200" width="190" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(666 206) scale(0.6875)">
+          <rect x="560" y="200" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="560" y="200" width="190" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(566 206) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="755" y="230" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">node_a (MA)</text>
-        <text x="755" y="246" class="t-muted" font-size="10.5" text-anchor="middle">CAL Client · ma_core</text>
+          <text data-node-label="" x="655" y="230" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">node_a (MA)</text>
+        <text x="655" y="246" class="t-muted" font-size="10.5" text-anchor="middle">CAL Client · ma_core</text>
         </g>
 
         <g id="node-server-a" data-node-id="server-a" data-node-label="CAL Server A (LA-CAL)" tabindex="0" role="button" aria-label="CAL Server A (LA-CAL) 포커스, OWP :8765 · A-GRA XSD 검증, 본 프로젝트 구현 (server/): OMS 플랫폼 역할" aria-pressed="false" data-node-kind="backend" data-node-sublabel="OWP :8765 · A-GRA XSD 검증" data-node-context="본 프로젝트 구현 (server/): OMS 플랫폼 역할" data-emphasis="">
           <title>CAL Server A (LA-CAL) · OWP :8765 · A-GRA XSD 검증 · 본 프로젝트 구현 (server/): OMS 플랫폼 역할</title>
-          <rect x="270" y="200" width="210" height="64" rx="8" class="c-mask"/>
-          <rect x="270" y="200" width="210" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(276 206) scale(0.6875)">
+          <rect x="170" y="200" width="210" height="64" rx="8" class="c-mask"/>
+          <rect x="170" y="200" width="210" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(176 206) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="375" y="230" class="t-primary" font-size="12.8" font-weight="600" text-anchor="middle">CAL Server A (LA-CAL)</text>
-        <text x="375" y="246" class="t-muted" font-size="10.5" text-anchor="middle">OWP :8765 · A-GRA XSD 검증</text>
+          <text data-node-label="" x="275" y="230" class="t-primary" font-size="12.8" font-weight="600" text-anchor="middle">CAL Server A (LA-CAL)</text>
+        <text x="275" y="246" class="t-muted" font-size="10.5" text-anchor="middle">OWP :8765 · A-GRA XSD 검증</text>
         </g>
 
         <g id="node-dds" data-node-id="dds" data-node-label="Cyclone DDS (ASB)" tabindex="0" role="button" aria-label="Cyclone DDS (ASB) 포커스, lacal::CalEnvelope · cal/r, cal/b, 본 프로젝트 구현 (server/): OMS 플랫폼 역할" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="lacal::CalEnvelope · cal/r, cal/b" data-node-context="본 프로젝트 구현 (server/): OMS 플랫폼 역할">
           <title>Cyclone DDS (ASB) · lacal::CalEnvelope · cal/r, cal/b · 본 프로젝트 구현 (server/): OMS 플랫폼 역할</title>
-          <rect x="270" y="340" width="210" height="64" rx="8" class="c-mask"/>
-          <rect x="270" y="340" width="210" height="64" rx="8" class="c-messagebus" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="messagebus" class="semantic-sigil s-messagebus" transform="translate(276 346) scale(0.6875)">
+          <rect x="170" y="340" width="210" height="64" rx="8" class="c-mask"/>
+          <rect x="170" y="340" width="210" height="64" rx="8" class="c-messagebus" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="messagebus" class="semantic-sigil s-messagebus" transform="translate(176 346) scale(0.6875)">
             <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>
             <circle cx="5" cy="4.5" r="1" class="sigil-fill"/>
             <circle cx="10.5" cy="8" r="1" class="sigil-fill"/>
             <circle cx="7" cy="11.5" r="1" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="375" y="370" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Cyclone DDS (ASB)</text>
-        <text x="375" y="386" class="t-muted" font-size="10.2" text-anchor="middle">lacal::CalEnvelope · cal/r, cal/b</text>
+          <text data-node-label="" x="275" y="370" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Cyclone DDS (ASB)</text>
+        <text x="275" y="386" class="t-muted" font-size="10.2" text-anchor="middle">lacal::CalEnvelope · cal/r, cal/b</text>
         </g>
 
         <g id="node-server-b" data-node-id="server-b" data-node-label="CAL Server B (LA-CAL)" tabindex="0" role="button" aria-label="CAL Server B (LA-CAL) 포커스, OWP :8775 · DDS 연결 시, 본 프로젝트 구현 (server/): OMS 플랫폼 역할" aria-pressed="false" data-node-kind="backend" data-node-sublabel="OWP :8775 · DDS 연결 시" data-node-context="본 프로젝트 구현 (server/): OMS 플랫폼 역할">
           <title>CAL Server B (LA-CAL) · OWP :8775 · DDS 연결 시 · 본 프로젝트 구현 (server/): OMS 플랫폼 역할</title>
-          <rect x="270" y="480" width="210" height="64" rx="8" class="c-mask"/>
-          <rect x="270" y="480" width="210" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(276 486) scale(0.6875)">
+          <rect x="170" y="480" width="210" height="64" rx="8" class="c-mask"/>
+          <rect x="170" y="480" width="210" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(176 486) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="375" y="510" class="t-primary" font-size="12.8" font-weight="600" text-anchor="middle">CAL Server B (LA-CAL)</text>
-        <text x="375" y="526" class="t-muted" font-size="10.5" text-anchor="middle">OWP :8775 · DDS 연결 시</text>
+          <text data-node-label="" x="275" y="510" class="t-primary" font-size="12.8" font-weight="600" text-anchor="middle">CAL Server B (LA-CAL)</text>
+        <text x="275" y="526" class="t-muted" font-size="10.5" text-anchor="middle">OWP :8775 · DDS 연결 시</text>
         </g>
 
         <g id="node-node-b" data-node-id="node-b" data-node-label="node_b (DMS 모사)" tabindex="0" role="button" aria-label="node_b (DMS 모사) 포커스, CAL Client · ms_dms, 아키텍처 구성요소" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="CAL Client · ms_dms" data-node-context="아키텍처 구성요소">
           <title>node_b (DMS 모사) · CAL Client · ms_dms · 아키텍처 구성요소</title>
-          <rect x="660" y="480" width="190" height="64" rx="8" class="c-mask"/>
-          <rect x="660" y="480" width="190" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(666 486) scale(0.6875)">
+          <rect x="560" y="480" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="560" y="480" width="190" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(566 486) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="755" y="510" class="t-primary" font-size="13.9" font-weight="600" text-anchor="middle">node_b (DMS 모사)</text>
-        <text x="755" y="526" class="t-muted" font-size="10.5" text-anchor="middle">CAL Client · ms_dms</text>
+          <text data-node-label="" x="655" y="510" class="t-primary" font-size="13.9" font-weight="600" text-anchor="middle">node_b (DMS 모사)</text>
+        <text x="655" y="526" class="t-muted" font-size="10.5" text-anchor="middle">CAL Client · ms_dms</text>
         </g>
 
         <!-- Connection labels -->
         <g data-edge-from="node-a" data-edge-to="server-a" data-edge-label="PUB/SUB · WebSocket owp" data-edge-key="0" data-edge-id="a-pub">
-          <rect x="509.8" y="212" width="120.39999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="570" y="222" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="116.39999999999999" lengthAdjust="spacingAndGlyphs" text-anchor="middle">PUB/SUB · WebSocket owp</text>
+          <rect x="409.8" y="212" width="120.39999999999999" height="14" rx="3" class="c-mask"/>
+          <text x="470" y="222" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="116.39999999999999" lengthAdjust="spacingAndGlyphs" text-anchor="middle">PUB/SUB · WebSocket owp</text>
         </g>
         <g data-edge-from="server-a" data-edge-to="dds" data-edge-label="CalEnvelope (CDR)" data-edge-key="1" data-edge-id="a-dds">
-          <rect x="277.4" y="295" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="323.2" y="305" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">CalEnvelope (CDR)</text>
+          <rect x="177.39999999999998" y="295" width="91.6" height="14" rx="3" class="c-mask"/>
+          <text x="223.2" y="305" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">CalEnvelope (CDR)</text>
         </g>
         <g data-edge-from="dds" data-edge-to="server-b" data-edge-label="CalEnvelope" data-edge-key="2" data-edge-id="dds-b">
-          <rect x="306.20000000000005" y="435" width="62.8" height="14" rx="3" class="c-mask"/>
-          <text x="337.6" y="445" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="58.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">CalEnvelope</text>
+          <rect x="206.2" y="435" width="62.8" height="14" rx="3" class="c-mask"/>
+          <text x="237.6" y="445" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="58.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">CalEnvelope</text>
         </g>
         <g data-edge-from="server-b" data-edge-to="node-b" data-edge-label="MSG · OMS JSON" data-edge-key="3" data-edge-id="b-msg">
-          <rect x="531.4" y="492" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="570" y="502" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="73.2" lengthAdjust="spacingAndGlyphs" text-anchor="middle">MSG · OMS JSON</text>
+          <rect x="431.4" y="492" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="470" y="502" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="73.2" lengthAdjust="spacingAndGlyphs" text-anchor="middle">MSG · OMS JSON</text>
         </g>
         <g data-edge-from="harness" data-edge-to="server-a" data-edge-label="CERT 시험 72개" data-edge-key="4" data-edge-id="harness-cert">
-          <rect x="202.8" y="144" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="241.4" y="154" class="t-edge-default" font-size="9" font-weight="500" text-anchor="middle">CERT 시험 72개</text>
+          <rect x="102.80000000000001" y="144" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="141.4" y="154" class="t-edge-default" font-size="9" font-weight="500" text-anchor="middle">CERT 시험 72개</text>
         </g>
         <g data-edge-from="pytest" data-edge-to="server-a" data-edge-label="자동 시험" data-edge-key="5" data-edge-id="pytest-run">
-          <rect x="404.79999999999995" y="144" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="431.4" y="154" class="t-edge-default" font-size="9.8" font-weight="500" text-anchor="middle">자동 시험</text>
+          <rect x="304.79999999999995" y="144" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="331.4" y="154" class="t-edge-default" font-size="9.8" font-weight="500" text-anchor="middle">자동 시험</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
         <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="본 프로젝트 구현 (server/): OMS 플랫폼 역할">
-          <rect data-graph-role="structural-frame-label-mask" x="244" y="180" width="242.2" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="248" y="193" class="t-cloud" font-size="9" font-weight="600">본 프로젝트 구현 (server/): OMS 플랫폼 역할</text>
+          <rect data-graph-role="structural-frame-label-mask" x="144" y="180" width="242.2" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="148" y="193" class="t-cloud" font-size="9" font-weight="600">본 프로젝트 구현 (server/): OMS 플랫폼 역할</text>
         </g>
 
         <!-- Legend -->
-        <g data-legend="">
-          <text x="40" y="596" class="t-primary" font-size="12" font-weight="650">범례</text>
-          <g data-legend-semantic-kind="frontend" data-legend-x="40" data-legend-baseline="616" data-legend-width="105">
-            <rect x="40" y="607" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
-            <text x="62" y="616" class="t-muted" font-size="10" font-weight="500">프런트엔드</text>
-          </g>
-          <g data-legend-semantic-kind="backend" data-legend-x="167" data-legend-baseline="616" data-legend-width="81">
-            <rect x="167" y="607" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="189" y="616" class="t-muted" font-size="10" font-weight="500">백엔드</text>
-          </g>
-          <g data-legend-semantic-kind="messagebus" data-legend-x="270" data-legend-baseline="616" data-legend-width="112">
-            <rect x="270" y="607" width="16" height="10" rx="2.5" class="c-messagebus" stroke-width="1"/>
-            <text x="292" y="616" class="t-muted" font-size="10" font-weight="500">메시지 버스</text>
-          </g>
-          <g data-legend-semantic-kind="external" data-legend-x="404" data-legend-baseline="616" data-legend-width="68">
-            <rect x="404" y="607" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="426" y="616" class="t-muted" font-size="10" font-weight="500">외부</text>
-          </g>
-        </g>
+        <g data-legend="" data-legend-box="">
+  <rect x="630" y="40" width="136" height="96" rx="8" style="fill: var(--mask); stroke: var(--panel-border); stroke-width: 1;"/>
+  <text x="642" y="60" class="t-primary" font-size="12" font-weight="650">범례</text>
+  <g data-legend-semantic-kind="frontend"><rect x="642" y="69" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/><text x="664" y="78" class="t-muted" font-size="10" font-weight="500">프런트엔드</text></g>
+  <g data-legend-semantic-kind="backend"><rect x="642" y="85" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/><text x="664" y="94" class="t-muted" font-size="10" font-weight="500">백엔드</text></g>
+  <g data-legend-semantic-kind="messagebus"><rect x="642" y="101" width="16" height="10" rx="2.5" class="c-messagebus" stroke-width="1"/><text x="664" y="110" class="t-muted" font-size="10" font-weight="500">메시지 버스</text></g>
+  <g data-legend-semantic-kind="external"><rect x="642" y="117" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/><text x="664" y="126" class="t-muted" font-size="10" font-weight="500">외부</text></g>
+</g>
       </svg>
