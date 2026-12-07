@@ -66,6 +66,8 @@ def test_abstract_type_without_type_is_rejected(mini_codec):
     ({"Shapes": {"Shape": [{"$type": "NoSuchType", "Name": "c"}]}}, "unknown complex type"),
     ({"Unknown": {}}, "not a global element"),
     ({"MyElement": True, "MyEmpty": {}}, "exactly one member"),
+    ({"MyComplex": {"A": "tab\tok but bell\x07 is not"}}, "XML-compatible"),  # CERT LACAL-000006
+    ({"MyComplex": {"A": "nul\x00"}}, "XML-compatible"),
 ])
 def test_structural_errors(mini_codec, obj, msg):
     with pytest.raises(InvalidMessage, match=msg):

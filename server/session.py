@@ -151,6 +151,8 @@ class Session:
         except InvalidMessage as exc:
             self.server.graph.note_invalid(self.node_id)
             raise owp.OwpError(owp.INVALID_MESSAGE, str(exc)[:300]) from exc
+        if not self.server.config.message_allowed(topic, name):
+            raise owp.OwpError(owp.ILLEGAL_STATE, f"{name} is not allowed on topic {topic}")
         canonical = json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
         env = Envelope(message_name=name, cal_topic=topic, src_system=self.server.config.system_uuid,
                        src_service=self.service.service, server_id=self.server.config.server_id,
@@ -167,6 +169,8 @@ class Session:
             raise owp.OwpError(owp.ILLEGAL_STATE, f"subscription id {sub_id} already in use")
         if not self.server.config.topic_allowed(topic):
             raise owp.OwpError(owp.ILLEGAL_STATE, f"topic {topic} is not allowed")
+        if not self.server.config.message_allowed(topic, message_name):
+            raise owp.OwpError(owp.ILLEGAL_STATE, f"{message_name} is not allowed on topic {topic}")
         sub = Subscription(self, sub_id, message_name, topic, group)
         self.subs[sub_id] = sub
         self.server.router.add(sub)

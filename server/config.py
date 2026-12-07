@@ -36,6 +36,10 @@ class ServerConfig:
     schema_versions: list[str] = field(default_factory=lambda: ["006.0.ASK"])
     owp_versions: list[str] = field(default_factory=lambda: ["1.0"])
     allowed_topics: list[str] = field(default_factory=lambda: ["*"])
+    # Optional CAL Topic -> message bindings (topic pattern -> allowed message names). A topic that
+    # matches no pattern here accepts any message; a bound topic rejects other messages with
+    # Illegal-State (OMSC-SPC-013 4.5 Network Configuration, LACAL-000008/000009).
+    topic_messages: dict[str, list[str]] = field(default_factory=dict)
     services: dict[str, ServiceEntry] = field(default_factory=dict)
     accept_unknown_services: bool = False
     connect_urls: list[str] = field(default_factory=list)
@@ -46,6 +50,10 @@ class ServerConfig:
 
     def topic_allowed(self, topic: str) -> bool:
         return any(fnmatch.fnmatchcase(topic, pat) for pat in self.allowed_topics)
+
+    def message_allowed(self, topic: str, message_name: str) -> bool:
+        bound = [names for pat, names in self.topic_messages.items() if fnmatch.fnmatchcase(topic, pat)]
+        return not bound or any(message_name in names for names in bound)
 
     def service(self, service_id: str) -> ServiceEntry | None:
         entry = self.services.get(service_id)

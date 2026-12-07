@@ -12,3 +12,6 @@ third_party/
 
 # Native build output
 native/exi/build/
+
+# Official LA-CAL test harness (cloned from Open Arsenal GitLab)
+la-cal-harness/

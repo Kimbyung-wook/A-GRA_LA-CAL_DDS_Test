@@ -54,7 +54,7 @@ Sequence diagram: [sequence_dms.png](sequence_dms.png) (source [sequence_dms.dra
 ### Add another message to the scenario
 1. Generate a minimal valid JSON skeleton: `uv run python tools/json_skeleton.py <MessageName> --check`
 2. In a node: `client.subscribe("<MessageName>", "<topic>", callback)` / `client.publish("<topic>", {"<MessageName>": {...}})`
-3. Make sure the topic matches `allowed_topics` (e.g. `ms.*`, `ma.*`, `test.*`)
+3. Make sure the topic matches `allowed_topics` (e.g. `ms.*`, `ma.*`, `test.*`) and, if the topic is bound in `topic_messages`, that the message is listed
 4. For the graph's declared-vs-observed view, add `MessageName@topic` to `declared.pub/sub` in `config/*.yaml`
 5. QoS follows the XSD `UCI_PRIMITIVE` annotation automatically (`server/primitives.py`); nothing to configure
 
@@ -82,6 +82,7 @@ without internet, bring the `wheels\` folder made by `scripts/download_wheels.ps
 | Sub-millisecond messages out of order in the monitor | Coarse `time.time()` (27% identical timestamps) and `dds_out` stamped after `write()` → precise clock, stamp before `write()`, causal tie-break (pub < dds_out < dds_in < deliver) |
 | Monitor froze on a backlog | Full re-render per event (O(n²)) → batched rendering per animation frame |
 | Downloaded XSD differed from the bundled one | CRLF/LF line endings → normalize by a text round-trip |
+| Official harness got `Internal-Error` for format violations | lxml rejects values with control characters (`ValueError`) → map to `InvalidMessage` so the reply is `Invalid-Message` (LACAL-000006) |
 | Admin WebSockets blocked shutdown | Race the queue wait against `wait_closed` so a closed connection exits at once |
 
 Note: comparing timestamps across hosts needs clock synchronization (PTP or similar). On one machine they compare directly.

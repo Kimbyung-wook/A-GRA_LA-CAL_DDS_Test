@@ -1,0 +1,25 @@
+# Config for the official Open Arsenal LA-CAL harness
+# (https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness) against config/server_a.yaml.
+# Paths are relative to the harness checkout at la-cal-harness/ (git-ignored).
+url: ws://127.0.0.1:8765
+
+owp_versions:
+  - "1.0"
+
+schema_version: "006.0.ASK"
+
+services:
+  - service_id: test_client
+
+# Must match topic_messages in config/server_a.yaml. The harness fills xs:hexBinary fields with
+# non-hex text, so messages with binary fields (e.g. MA_TxDataPayloadCommand) are avoided here.
+topics:
+  - name: harness.setting
+    message_type: MA_MessagingSubscriptionSettingCommand
+  - name: harness.status
+    message_type: MA_MessagingSubscriptionStatus
+
+xsd_path: ../schema/A-GRA_MessageDefinitions_v6_0_a.xsd
+
+settle_time: 0.5
+timeout: 2.0

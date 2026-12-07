@@ -142,6 +142,30 @@ async def test_lacal_000008_009_010_014_errors(server, status_msg, op, code):
     await c.close()
 
 
+async def test_lacal_000008_009_topic_message_binding(agra_codec, status_msg):
+    srv = await start_server(agra_codec, topic_messages={"t.status": ["SystemStatus"]})
+    try:
+        c = await Raw.open(srv)
+        await c.init()
+        await c.send(f"PUB t.status {status_msg}")
+        assert await c.recv() == "+OK"
+        await c.send(f"PUB t.other {status_msg}")  # unbound topics accept any message
+        assert await c.recv() == "+OK"
+        await c.send("SUB s1 SystemStatus t.status")
+        assert await c.recv() == "+OK"
+        await c.send("SUB s2 AccessAssessment t.status")
+        assert (await c.recv()).startswith("-ERR Illegal-State")
+        await c.close()
+        c = await Raw.open(srv)
+        await c.init(service_id="svc_b")
+        skeleton = json.dumps(SkeletonBuilder(agra_codec).message("AccessAssessment"), separators=(",", ":"))
+        await c.send(f"PUB t.status {skeleton}")
+        assert (await c.recv()).startswith("-ERR Illegal-State")
+        await c.close()
+    finally:
+        await srv.stop()
+
+
 async def test_lacal_000009_duplicate_subscription_id(server):
     c = await Raw.open(server)
     await c.init()

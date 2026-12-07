@@ -136,7 +136,11 @@ class OmsJsonCodec:
 
     def _fill(self, node, xtype, value, path: str) -> None:
         if xtype.is_simple():
-            node.text = self._simple_to_text(xtype, value, path)
+            text = self._simple_to_text(xtype, value, path)
+            try:
+                node.text = text
+            except ValueError as exc:  # control characters or NUL, not representable in XML 1.0
+                raise InvalidMessage(f"{path}: value is not XML-compatible text") from exc
             return
         if not isinstance(value, dict):
             raise InvalidMessage(f"{path}: expected an object")

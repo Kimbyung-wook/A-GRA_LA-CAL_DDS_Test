@@ -8,7 +8,16 @@ schema:
   path: schema/A-GRA_MessageDefinitions_v6_0_a.xsd
   versions: ["006.0.ASK"]
 owp_versions: ["1.0"]
-allowed_topics: ["ms.*", "ma.*", "test.*"]
+allowed_topics: ["ms.*", "ma.*", "test.*", "harness.*"]
+# CAL Topic -> message bindings; other messages on these topics get -ERR Illegal-State (LACAL-000008/9).
+# Topics not listed here (e.g. test.*) accept any schema message.
+topic_messages:
+  ms.dms: [MA_MessagingSubscriptionSettingCommand, MA_MessagingSubscriptionSettingCommandStatus,
+           MA_TxDataPayloadCommand, MA_TxDataPayloadCommandStatus, MA_MessagingSubscriptionStatus,
+           MA_RxDataPayload]
+  # topics used by the official LA-CAL harness (config/la_cal_harness.yaml)
+  harness.setting: [MA_MessagingSubscriptionSettingCommand]
+  harness.status: [MA_MessagingSubscriptionStatus]
 accept_unknown_services: false
 backend: {type: local}
 graph: {inactive_after_s: 10}

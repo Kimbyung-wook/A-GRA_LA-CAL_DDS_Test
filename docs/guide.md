@@ -54,7 +54,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 ### 다른 메시지를 시나리오에 넣기
 1. 최소 유효 JSON 틀 만들기: `uv run python tools/json_skeleton.py <메시지명> --check`
 2. 노드에서 `client.subscribe("<메시지명>", "<토픽>", 콜백)` / `client.publish("<토픽>", {"<메시지명>": {...}})`
-3. 토픽이 `allowed_topics`(예: `ms.*`, `ma.*`, `test.*`)에 맞는지 확인
+3. 토픽이 `allowed_topics`(예: `ms.*`, `ma.*`, `test.*`)에 맞는지, 그 토픽이 `topic_messages`에 묶여 있으면 메시지가 목록에 있는지 확인
 4. 그래프의 "선언 vs 실제" 비교를 쓰려면 `config/*.yaml`의 `declared.pub/sub`에 `메시지명@토픽` 추가
 5. QoS는 XSD 주석 `UCI_PRIMITIVE`로 자동 결정되므로 따로 설정하지 않습니다(`server/primitives.py`)
 
@@ -82,6 +82,7 @@ README의 "스키마", "다른 PC로 이관" 절을 따릅니다. 이관은 `scr
 | 1 ms 이하 메시지 순서가 모니터에서 뒤바뀜 | 거친 `time.time()`(동일 타임스탬프 27%) + `dds_out`을 `write()` 뒤에 찍음 → 정밀 시계, `write()` 전에 기록, 같은 시각이면 인과 순서(pub < dds_out < dds_in < deliver)로 정렬 |
 | 모니터가 백로그에서 멈춤 | 이벤트마다 전체 다시 그림(O(n²)) → 애니메이션 프레임 단위 일괄 렌더 |
 | 내려받은 XSD가 기존과 diff | 줄바꿈(CRLF/LF) 차이 → 텍스트로 읽고 다시 써서 정규화 |
+| 공식 시험 도구에서 형식 위반에 `Internal-Error` 응답 | 제어 문자가 든 값을 lxml이 거부(`ValueError`) → `InvalidMessage`로 바꿔 `Invalid-Message` 응답(LACAL-000006) |
 | 관리 WebSocket이 종료를 막음 | 큐 대기와 `wait_closed`를 경쟁시켜 연결이 끊기면 바로 빠져나오게 함 |
 
 주의: 서버가 서로 다른 호스트에 있으면 타임스탬프 비교에 시계 동기화(PTP 등)가 필요합니다. 같은 PC에서는 그대로 비교할 수 있습니다.

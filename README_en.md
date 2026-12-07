@@ -24,7 +24,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 ## Quick start
 ```
 uv sync                                      # create .venv (Python 3.12.10) with the versions pinned in uv.lock
-uv run pytest                                # 118 tests, includes 2-server DDS, EXI round trips and the DMS gateway
+uv run pytest                                # 121 tests, includes 2-server DDS, EXI round trips and the DMS gateway
 uv run python tools/run_demo.py              # 1 server, local routing
 uv run python tools/run_demo.py --dds        # 2 servers bridged by DDS; prints the cross-server graph
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)
@@ -46,7 +46,7 @@ system or other projects' Python environments.
 The PowerShell scripts in `scripts/` build and verify the environment in one go. Python is pinned to **3.12.10**.
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # build: create .venv (uv.lock if uv is installed, else pip + requirements.txt) and the EXI codec
-powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 118 pytest tests + both demos (local, DDS)
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 121 pytest tests + both demos (local, DDS)
 ```
 * The EXI codec is built from `third_party/exip-0.5.4`, downloaded from SourceForge if the folder is missing. `setup.ps1 -SkipExi` skips it when the gateway is not needed; the EXI and gateway tests are then skipped.
 * `setup.ps1 -Pip` uses pip only. It looks for Python 3.12.10 through the py launcher or PATH; pass `-Python <path to python.exe>` otherwise.
@@ -62,6 +62,17 @@ timestamped trace event:
   both servers.
 * **Terminal:** `uv run python tools/lacal_cli.py --admin http://127.0.0.1:8766 trace`
 * The event format is described in `docs/trace_api_en.md`.
+### Official LA-CAL harness
+Open Arsenal's [la-cal-harness](https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness)
+checks CERT LACAL-000001..014 from the outside (all 72 tests currently pass at the `exhaustive` tier).
+```
+git clone https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness.git   # git-ignored folder
+cd la-cal-harness; uv venv --python 3.12.10 .venv; uv pip install --python .venv\Scripts\python.exe -r requirements.txt -e .
+# in another terminal: uv run python -m server --config config/server_a.yaml
+$env:LACAL_CONFIG="../config/la_cal_harness.yaml"; $env:LACAL_TARGET_URL="ws://127.0.0.1:8765"
+.venv\Scripts\python.exe -m pytest tests/cert --validation-tier exhaustive -p no:cacheprovider
+```
+The harness fills hexBinary fields with non-hex text, so `config/la_cal_harness.yaml` uses messages without binary fields.
 ### Schema
 `schema/` already contains the A-GRA 6.0a XSDs, so no preparation step is needed after cloning.
 * `A-GRA_MessageDefinitions_v6_0_a.xsd` is a **patched copy**. Upstream it includes
@@ -151,6 +162,9 @@ A-GRA L1 `MA_DataPayloadWrapper`.
 * **Field splitting:** OWP splits fields on spaces and tabs, but JSON can contain spaces. The last
   field of `INIT`, `PUB` and `MSG` is therefore read as "the rest of the frame".
 * **INIT failures:** the server sends `-ERR` and then closes with code 1008 ("fail the connection").
+* **Per-topic messages:** topics bound in `topic_messages` reject PUB/SUB of unlisted messages with `-ERR Illegal-State`
+  (the Network Configuration defines valid CAL Topics, LACAL-000008/009). Unbound topics (`test.*` etc.) accept any schema message.
+* **Characters XML cannot hold:** values with control characters or NUL are rejected with `-ERR Invalid-Message` (LACAL-000006).
 * **Subscription groups:** they are balanced per server. Groups whose members sit on different
   servers each receive the message once per server (cross-server coordination is future work).
 * **Payload encoding:** the server-to-server `CalEnvelope` uses only OMS JSON (`encoding` 3 is not implemented).

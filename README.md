@@ -20,7 +20,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 ## 빠른 시작
 ```
 uv sync                                      # uv.lock에 고정된 버전으로 .venv(Python 3.12.10) 생성
-uv run pytest                                # 테스트 118개 (서버 2개 DDS, EXI 왕복, DMS 게이트웨이 포함)
+uv run pytest                                # 테스트 121개 (서버 2개 DDS, EXI 왕복, DMS 게이트웨이 포함)
 uv run python tools/run_demo.py              # 서버 1개, 로컬 라우팅
 uv run python tools/run_demo.py --dds        # DDS로 연결된 서버 2개, 서버 간 병합 그래프 출력
 uv run python tools/run_demo.py --dds --live # 계속 실행하면서 실시간 모니터 열기 (Ctrl+C로 종료)
@@ -42,7 +42,7 @@ uv run python tools/run_demo.py --dds --live # 계속 실행하면서 실시간 
 `scripts/`의 PowerShell 스크립트로 환경 구성부터 검증까지 한 번에 합니다. Python은 **3.12.10**으로 고정되어 있습니다.
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # 빌드: .venv 생성 (uv가 있으면 uv.lock, 없으면 pip + requirements.txt) + EXI 코덱 빌드
-powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pytest 118개 + 데모 2종(로컬, DDS)
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pytest 121개 + 데모 2종(로컬, DDS)
 ```
 * EXI 코덱은 `third_party/exip-0.5.4`로 빌드하며, 폴더가 없으면 SourceForge에서 받습니다. 게이트웨이가 필요 없으면 `setup.ps1 -SkipExi`로 건너뜁니다. 이때 EXI·게이트웨이 시험은 skip됩니다.
 * uv 없이 pip로만 구성하려면 `setup.ps1 -Pip`. Python 3.12.10을 py 런처나 PATH에서 찾고, 없으면 `-Python <python.exe 경로>`로 지정합니다.
@@ -56,6 +56,17 @@ powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 테스트: pyt
   볼 수 있습니다. `?admin=http://127.0.0.1:8766,http://127.0.0.1:8776`을 붙이면 두 서버를 합쳐 봅니다.
 * **터미널:** `uv run python tools/lacal_cli.py --admin http://127.0.0.1:8766 trace`
 * 이벤트 형식은 `docs/trace_api.md`에 정리했습니다.
+### 공식 LA-CAL 시험 도구
+Open Arsenal의 [la-cal-harness](https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness)로
+CERT LACAL-000001~014를 외부에서 확인할 수 있습니다(현재 `exhaustive` 단계 72개 모두 통과).
+```
+git clone https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness.git   # git 제외 폴더
+cd la-cal-harness; uv venv --python 3.12.10 .venv; uv pip install --python .venv\Scripts\python.exe -r requirements.txt -e .
+# 다른 터미널에서: uv run python -m server --config config/server_a.yaml
+$env:LACAL_CONFIG="../config/la_cal_harness.yaml"; $env:LACAL_TARGET_URL="ws://127.0.0.1:8765"
+.venv\Scripts\python.exe -m pytest tests/cert --validation-tier exhaustive -p no:cacheprovider
+```
+시험 도구는 hexBinary 칸에 16진수가 아닌 글자를 넣으므로, `config/la_cal_harness.yaml`은 이진값 칸이 없는 메시지를 씁니다.
 ### 스키마
 `schema/`에 A-GRA 6.0a XSD가 이미 들어 있으므로 clone 후 별도 준비 단계가 필요 없습니다.
 * `A-GRA_MessageDefinitions_v6_0_a.xsd`는 **보정된 사본**입니다. 원본은 `A-GRA_SecurityMarkings_v6_0.xsd`를
@@ -140,6 +151,9 @@ uv run python tools/lacal_cli.py graph            # node_a가 연결을 유지�
 ## 규격 해석과 알려진 제약
 * **필드 분리:** OWP는 공백과 탭으로 필드를 나누지만, JSON 안에도 공백이 들어갈 수 있습니다. 그래서 `INIT`, `PUB`, `MSG`의 마지막 필드는 "프레임의 나머지 전체"로 읽습니다.
 * **INIT 실패:** 서버는 `-ERR`를 보낸 뒤 종료 코드 1008로 연결을 닫습니다("fail the connection").
+* **토픽별 메시지:** `topic_messages`에 묶인 토픽은 목록에 없는 메시지의 PUB/SUB를 `-ERR Illegal-State`로 거부합니다
+  (Network Configuration이 유효한 CAL Topic을 정함, LACAL-000008/009). 묶이지 않은 토픽(`test.*` 등)은 스키마의 모든 메시지를 받습니다.
+* **XML에 쓸 수 없는 문자:** 제어 문자나 NUL이 든 값은 `-ERR Invalid-Message`로 거부합니다(LACAL-000006).
 * **Subscription Group:** 서버 단위로 분배합니다. 멤버가 여러 서버에 흩어져 있으면 서버마다 한 번씩 전달됩니다(서버 간 조정은 향후 과제).
 * **payload 인코딩:** 서버 간 `CalEnvelope`는 OMS JSON만 사용합니다(`encoding` 3 미구현). EXI는 DMS 게이트웨이의 무선 구간에서만 씁니다. DDS-Security(mTLS)는 아직 구현하지 않았습니다.
 * **Decimal:** `xs:decimal` 값은 Python float로 변환합니다. A-GRA 스키마는 실제로 `double`/`int` 계열만 씁니다.

@@ -9,6 +9,12 @@ schema:
   versions: ["006.0.ASK"]
 owp_versions: ["1.0"]
 allowed_topics: ["ms.*", "ma.*", "test.*"]
+# CAL Topic -> message bindings; other messages on these topics get -ERR Illegal-State (LACAL-000008/9).
+# Topics not listed here (e.g. test.*) accept any schema message.
+topic_messages:
+  ms.dms: [MA_MessagingSubscriptionSettingCommand, MA_MessagingSubscriptionSettingCommandStatus,
+           MA_TxDataPayloadCommand, MA_TxDataPayloadCommandStatus, MA_MessagingSubscriptionStatus,
+           MA_RxDataPayload]
 accept_unknown_services: false
 backend: {type: dds, domain: 0}
 graph: {inactive_after_s: 10}
