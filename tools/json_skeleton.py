@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import random
 import re
 import sys
 import uuid
@@ -178,6 +179,88 @@ class SkeletonBuilder:
         return s
 
 
+class RichBuilder(SkeletonBuilder):
+    """Like SkeletonBuilder, but also fills optional members, varies choices, derived types and string content.
+
+    Used to exercise more of the schema (in particular pattern-restricted strings, see dms/exi_rcs.py)
+    in tools/exi_interop.py. Deterministic for a given seed. Optional members are skipped when they
+    would recurse into a type already being built or exceed ``max_depth``. ``patterns_used`` collects
+    every pattern whose string value was generated.
+    """
+
+    def __init__(self, codec: OmsJsonCodec, seed: int = 0, max_depth: int = 8, repeat: int = 2):
+        super().__init__(codec)
+        self.seed, self.max_depth, self.repeat = seed, max_depth, repeat
+        self.patterns_used: set[str] = set()
+        self.rng = random.Random(seed)
+
+    def message(self, name: str) -> dict:
+        self.rng = random.Random(f"{self.seed}:{name}")
+        return super().message(name)
+
+    def value(self, xtype, declared, stack=()):
+        if xtype.is_simple():
+            return self.simple(xtype)
+        out: dict = {}
+        if xtype.abstract:
+            cands = [t for t in self.concrete(xtype) if self.type_cost(t, stack) < INF]
+            xtype = self.rng.choice(cands) if cands else min(self.concrete(xtype), key=lambda t: self.type_cost(t, stack))
+        if xtype is not declared:
+            out["$type"] = json_key(xtype.name)
+        stack = stack + (xtype,)
+        if xtype.content is not None:
+            self._fill_group(xtype.content, out, stack)
+        return out
+
+    def _fill_group(self, group, out: dict, stack) -> None:
+        items = list(group)
+        if group.model == "choice":
+            cands = [it for it in items if self._item_cost(it, stack) < INF]
+            items = [self.rng.choice(cands)] if cands else ([min(items, key=lambda it: self._item_cost(it, stack))] if items else [])
+        for item in items:
+            if isinstance(item, xmlschema.validators.XsdGroup):
+                if item.min_occurs > 0 or self._optional_ok(item, stack):
+                    self._fill_group(item, out, stack)
+                continue
+            if item.min_occurs == 0 and group.model != "choice" and not self._optional_ok(item, stack):
+                continue
+            many = item.max_occurs is None or item.max_occurs > 1
+            count = max(1, item.min_occurs)
+            if many:
+                count = max(count, min(self.repeat, item.max_occurs or self.repeat))
+            values = [self.value(item.type, item.type, stack) for _ in range(count)]
+            out[json_key(item.name)] = values if many else values[0]
+
+    def _optional_ok(self, item, stack) -> bool:
+        if len(stack) >= self.max_depth:
+            return False
+        if isinstance(item, xmlschema.validators.XsdGroup):
+            return self._group_cost(item, stack) < INF
+        return item.type.is_simple() or (item.type not in stack and self.type_cost(item.type, stack) < INF)
+
+    def _string(self, stype):
+        n_min = int(_facet(stype, "minLength") or _facet(stype, "length") or 1)
+        n_max = _facet(stype, "maxLength") or _facet(stype, "length")
+        patterns = getattr(stype, "patterns", None)
+        if patterns:
+            regexps = list(patterns.regexps)
+            self.rng.shuffle(regexps)  # a type may have several patterns (their union is its alphabet)
+            for regex in regexps:
+                for _ in range(20):
+                    s = _sample(regex, n_min, self.rng)
+                    if s is not None and stype.is_valid(s):
+                        self.patterns_used.add(regex)
+                        return s
+            return super()._string(stype)
+        hi = int(n_max) if n_max is not None else max(n_min, 12)
+        n = self.rng.randint(n_min, max(n_min, min(hi, n_min + 11)))
+        s = "".join(self.rng.choice(_TEXT) for _ in range(n))
+        return s if stype.is_valid(s) else super()._string(stype)
+
+
+_TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_.,:/()"
+
+
 def _facet(stype, name):
     """Walk the restriction chain looking for a facet value."""
     tag = f"{{http://www.w3.org/2001/XMLSchema}}{name}"
@@ -190,14 +273,20 @@ def _facet(stype, name):
     return None
 
 
-def _sample(regex: str, min_len: int) -> str | None:
-    """Produce one string matching a simple regex (char classes, literals, repeats)."""
+def _sample(regex: str, min_len: int, rng: random.Random | None = None) -> str | None:
+    """Produce one string matching a simple regex (char classes, literals, repeats).
+
+    Without rng the output is fixed (first usable character, fewest repeats); with rng characters,
+    repeat counts and alternatives are drawn at random so the string uses more of the pattern's alphabet.
+    """
     try:
         tree = sre_parse.parse(regex)
     except Exception:
         return None
 
     def first_char(items) -> str | None:
+        if rng is not None:
+            return any_char(items)
         chars = []
         for op, av in items:
             if op == sre_c.LITERAL:
@@ -214,6 +303,19 @@ def _sample(regex: str, min_len: int) -> str | None:
                 return pref
         printable = [c for c in chars if c.isalnum()]
         return (printable or chars or [None])[0]
+
+    def any_char(items) -> str | None:
+        chars: list[str] = []
+        for op, av in items:
+            if op == sre_c.LITERAL:
+                chars.append(chr(av))
+            elif op == sre_c.RANGE:
+                chars.extend(chr(c) for c in range(av[0], av[1] + 1))
+            elif op == sre_c.CATEGORY:
+                chars.extend({sre_c.CATEGORY_DIGIT: "0123456789", sre_c.CATEGORY_SPACE: " "}.get(av, "A"))
+            elif op == sre_c.NEGATE:
+                return "A"
+        return rng.choice(chars) if chars else None
 
     def gen(seq) -> str | None:
         out = []
@@ -232,6 +334,11 @@ def _sample(regex: str, min_len: int) -> str | None:
                 piece = gen(sub)
                 if piece is None:
                     return None
+                if rng is not None:
+                    top = lo + 4 if hi is sre_c.MAXREPEAT else min(hi, lo + 8)  # room for minLength, bounded size
+                    n = rng.randint(lo, max(lo, top))
+                    out.append("".join(gen(sub) or "" for _ in range(n)))
+                    continue
                 n = max(lo, 1 if hi != 0 else 0)
                 if piece and hi is not sre_c.MAXREPEAT:
                     n = min(max(n, min_len // max(len(piece), 1)), hi)
@@ -244,7 +351,7 @@ def _sample(regex: str, min_len: int) -> str | None:
                     return None
                 out.append(piece)
             elif op == sre_c.BRANCH:
-                piece = gen(av[1][0])
+                piece = gen(rng.choice(av[1]) if rng is not None else av[1][0])
                 if piece is None:
                     return None
                 out.append(piece)

@@ -12,6 +12,7 @@
 
 ## 미출시
 
+- [확인] 2026-12-07 선택 필드 포함 EXI 대조(`tools/exi_interop.py --corpus rich`, 2,580건, 제한 문자 집합 패턴 150/150): exip 음수 `xs:byte` 디코딩·비ASCII 문자열 결함, EXIficient↔rexi dateTime 불일치, 같은 구현 내 내용 차이 발견. 자동 시험은 필수 필드 문서로 유지 — 문서 영향: docs/exi_survey.md#선택-필드-포함-대조---corpus-rich, docs/dms_gateway.md#제약 — 반영: ☑
 - [확인] 2026-12-07 LACAL-000006 수정: XML에 쓸 수 없는 문자(제어 문자, NUL)가 든 값을 `-ERR Invalid-Message`로 응답(서버 커밋 `4f77382`) — 문서 영향: docs/compliance.md#4-해석과-설정에-따른-동작 — 반영: ☑
 - [확인] 2026-12-07 LACAL-000008/009 주제별 메시지 묶음(`topic_messages`): 묶인 주제는 목록에 없는 메시지의 PUB·SUB를 `-ERR Illegal-State`로 거부, 묶지 않은 주제는 모든 메시지 허용(서버 커밋 `4f77382`) — 문서 영향: docs/compliance.md#4-해석과-설정에-따른-동작 — 반영: ☑
 - [확인] 2026-12-07 la-cal-harness(`c28a612`) `standard`·`exhaustive` 72/72 통과, CERT 14/14(서버 `4f77382`, 서버 1대·PC 1대), 적합성 확인서 작성(`cb27e18`) — 문서 영향: docs/compliance.md, docs/VERIFY_LOG.md#기록 — 반영: ☑

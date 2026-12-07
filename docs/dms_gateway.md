@@ -59,7 +59,7 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <주소>
 * **한 핸들에서 호출이 겹치면 안 됩니다.** 스트림을 처리하는 동안 공유 스키마 테이블을 고치기 때문입니다. `ExiCodec`이 lock으로 호출을 차례로 처리합니다.
 * **디버그 모드는 쓰지 않습니다.** exip의 디버그 모드는 오류를 출력하고 `assert()`로 프로세스를 끝내므로, 빌드 때 `EXIP_DEBUG`를 끕니다.
 * **제한 문자 집합(Restricted Character Set)을 원래 구현하지 않았습니다.** 2026-12-07 패치로 구현했습니다("다른 EXI 구현과의 상호운용 시험").
-* **문자열을 한 글자 1바이트로 저장합니다.** 코드 포인트가 255를 넘는 문자는 표준대로 다루지 못합니다.
+* **문자열을 한 글자 1바이트로 저장합니다.** ASCII가 아닌 문자(코드 포인트 128 이상)가 든 값은 다른 구현과 주고받지 못합니다(2026-12-07 선택 필드 포함 대조에서 확인, [exi_survey.md](exi_survey.md#4-검증-결과-toolsexi_interoppy-2026-12-07)).
 * **헤더에 datatypeRepresentationMap을 쓰지 못합니다.** 그래서 DTR 설정은 양단이 따로 맞춰야 합니다.
 
 ### 알려진 결함과 적용한 패치 (`tools/build_exi.py`의 `PATCHES`)
@@ -110,7 +110,7 @@ DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 �
 | `grammar generation failed` | 스키마 EXI 파일 재생성(`tools/build_exi.py`). 스키마가 바뀌었다면 exip가 처리하지 못하는 새 제약이 있는지 확인 |
 | 로그에 `EXI decoder process ended while decoding` 또는 `timed out`, `IsolatedExiDecoder.stats`의 crashes·timeouts 증가 | 작업 프로세스 안에서 exip가 죽거나 멈춘 것. 해당 메시지는 버려지고 작업 프로세스는 다시 뜸. 받은 데이터를 저장해 재현 |
 | 게이트웨이나 시험 프로세스가 메시지 없이 갑자기 종료 | DLL 안의 범위 밖 접근 가능성. 받은 데이터를 저장해 재현하고, 깨진 데이터 시험을 여러 시드로 다시 실행 |
-| 다른 구현과 디코딩이 안 되거나 결과가 다름 | 먼저 `uv run python tools/exi_interop.py`로 EXIficient와 대조. 그다음 DTR 설정(양단 합의 필요), 255를 넘는 문자가 든 값인지, 상대가 예전 exip 방식(`rcs=False`)인지 |
+| 다른 구현과 디코딩이 안 되거나 결과가 다름 | 먼저 `uv run python tools/exi_interop.py`로 EXIficient와 대조. 그다음 DTR 설정(양단 합의 필요), ASCII가 아닌 문자가 든 값인지, 상대가 예전 exip 방식(`rcs=False`)인지 |
 | 여러 스레드에서 쓸 때 결과가 이상함 | 같은 `ExiCodec`을 거치는지(lock), 핸들을 따로 만들지 않았는지 |
 | 고친 결함이 다른 PC에서 다시 나타남 | `native/exi/build/`는 git에 없으므로 그 PC에서 다시 빌드했는지 확인 |
 
@@ -139,5 +139,6 @@ DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 �
 
 ## 제약
 * 다른 EXI 구현과의 호환은 EXIficient, rexi와 `DTR`을 끈 상태로만 확인했습니다. DateTimeTable DTR은 ICD 고유 방식이라 두 구현에 없습니다. 원본 IDL과의 상호운용은 대조할 원본이 없어 확인하지 못했습니다.
-* 문자열 값은 ASCII와 Latin-1(코드 포인트 255 이하)만 표준대로 다룹니다. exip의 문자열이 한 글자를 1바이트로 저장하기 때문이며, 그보다 큰 문자가 든 값은 다른 구현과 다르게 인코딩될 수 있습니다.
+* 문자열 값은 ASCII만 표준대로 다룹니다. exip의 문자열이 한 글자를 1바이트로 저장하기 때문이며, ASCII가 아닌 문자가 든 값은 다른 구현과 주고받지 못합니다.
+* 음수 `xs:byte` 값(-128 등)은 exip 디코딩이 틀립니다. 위 두 결함은 수정 중입니다([exi_survey.md](exi_survey.md#4-검증-결과-toolsexi_interoppy-2026-12-07)).
 * EXI에는 무결성 검사가 없어 손상된 스트림도 복호될 수 있으므로 복호 결과는 XSD로 검증해야 합니다. Strict가 아닌 스트림과 스키마에 없는 QName은 거부합니다.

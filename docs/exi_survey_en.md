@@ -4,7 +4,9 @@
 
 - **Codec:** exip 0.5.4 (C) with our patches (`PATCHES` in `tools/build_exi.py`)
 - **Reference implementations:** EXIficient 1.0.7 (Java), rexi 0.3.1 (Rust)
-- **Result:** the three implementations exchange all 860 A-GRA messages in all nine directions, and their encoders write byte-identical streams (2026-12-07, DTRs off)
+- **Result (DTRs off, 2026-12-07):**
+  - 860 messages with required members only: the three implementations exchange all of them in all nine directions, and their encoders write byte-identical streams
+  - 1,720 documents with optional members: four defects found, being fixed (section 4)
 
 ## 1. Requirements
 
@@ -66,9 +68,20 @@
   - First run against EXIficient: 0/860 (exip lacked Restricted Character Sets)
   - With Restricted Character Sets: 860/860, 81 messages differing only in a final byte
   - With the stale trailing byte fixed: 860/860 byte-identical
-- **Limits:**
-  - DTRs on is not verified (DateTimeTable is specific to the ICD and absent from the references)
-  - Values with characters above code point 255 are not handled by exip as the standard requires
+- **Limits:** DTRs on is not verified (DateTimeTable is specific to the ICD and absent from the references)
+
+### Run with optional members (`--corpus rich`)
+- **Documents:** two per message (seeds 1, 2) with optional members, choices, two array items and varied strings matching the patterns → 1,720 documents; 150/150 restricted-character-set patterns used
+- **Result (2,580 documents including the 860 required-only ones):**
+
+| # | Defect | Where | Failing directions (count) |
+|---|---|---|---|
+| 1 | Negative `xs:byte` decoded as a large positive number (-128 → 4294967168) | exip decoder | C→C 16, J→C 12, R→C 15 |
+| 2 | Non-ASCII characters (e.g. pattern `[ -~ -ÿ]`) handled as UTF-8 bytes | exip strings | C→J 116, J→C 139, R→C 23, some C→R |
+| 3 | dateTime "month 0 out of range" | EXIficient or rexi, under investigation | J→R 117, R→J 110 |
+| 4 | Content differs even within one implementation; `DataPlan` element order error | under investigation | J→J 6, R→R 6 |
+
+- **Automated test:** `tests/test_exi_interop.py` checks only the required-only documents (`--corpus minimal`) until the defects are fixed
 
 ## 5. When to reconsider
 - rexi supports `datatypeRepresentationMap` and all Restricted Character Sets: candidate to replace the C codec

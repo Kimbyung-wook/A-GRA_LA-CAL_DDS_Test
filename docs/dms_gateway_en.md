@@ -59,7 +59,7 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address
 * **No overlapping calls on one handle.** Stream processing modifies the shared schema tables, so `ExiCodec` serializes calls with a lock.
 * **No debug mode.** exip's debug mode prints errors and ends the process through `assert()`, so the build turns `EXIP_DEBUG` off.
 * **Restricted Character Sets were never implemented.** Added by patch on 2026-12-07 (see "Interoperability check").
-* **Strings hold one byte per character.** Code points above 255 are not handled as the standard requires.
+* **Strings hold one byte per character.** Values with non-ASCII characters (code point 128 or above) cannot be exchanged with other implementations (found by the 2026-12-07 run with optional members, [exi_survey_en.md](exi_survey_en.md#4-verification-toolsexi_interoppy-2026-12-07)).
 * **Cannot write a datatypeRepresentationMap** in the header, so both ends must agree on the DTR settings out of band.
 
 ### Known defects and applied patches (`PATCHES` in `tools/build_exi.py`)
@@ -110,7 +110,7 @@ The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather th
 | `grammar generation failed` | Regenerate the schema EXI files (`tools/build_exi.py`). If the schema changed, look for a new facet exip cannot handle |
 | `EXI decoder process ended while decoding` or `timed out` in the log, crashes or timeouts rising in `IsolatedExiDecoder.stats` | exip crashed or hung inside the worker. The message was dropped and the worker restarts. Save the received data to reproduce it |
 | The gateway or test process exits suddenly without a message | A possible out-of-bounds access inside the DLL. Save the received data to reproduce it and rerun the corrupted-stream test with several seeds |
-| Another implementation cannot decode, or results differ | First compare with EXIficient (`uv run python tools/exi_interop.py`); then the DTR settings (both ends must agree), characters above 255 in the value, or a peer using the old exip encoding (`rcs=False`) |
+| Another implementation cannot decode, or results differ | First compare with EXIficient (`uv run python tools/exi_interop.py`); then the DTR settings (both ends must agree), non-ASCII characters in the value, or a peer using the old exip encoding (`rcs=False`) |
 | Odd results when used from several threads | Whether all calls go through the same `ExiCodec` (lock) rather than separate handles |
 | A fixed defect returns on another PC | `native/exi/build/` is not in git; check that the PC rebuilt it |
 
@@ -139,5 +139,6 @@ The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather th
 
 ## Limits
 * Compatibility with other EXI implementations is verified only against EXIficient and rexi with DTRs off; the DateTimeTable DTR is specific to the ICD and absent from both. Interoperability with the original IDL is not verified because there is no original to compare against.
-* String values follow the standard only for ASCII and Latin-1 (code points up to 255), because exip stores one byte per character; values with larger characters may be encoded differently from other implementations.
+* String values follow the standard only for ASCII, because exip stores one byte per character; values with non-ASCII characters cannot be exchanged with other implementations.
+* exip decodes negative `xs:byte` values (-128 and so on) wrongly. Both defects are being fixed ([exi_survey_en.md](exi_survey_en.md#4-verification-toolsexi_interoppy-2026-12-07)).
 * EXI has no integrity check, so a corrupted stream can still decode: validate the result against the XSD. Non-strict streams and QNames outside the schema are rejected.
