@@ -24,9 +24,23 @@ from pathlib import Path
 
 from lxml import etree
 
+from dms.exi_rcs import rcs_table
+
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "native" / "exi" / "build"
 DEFAULT_LIB = BUILD / ("agra_exi.dll" if os.name == "nt" else "libagra_exi.so")
+def source_schemas(paths: list[Path]) -> list[Path]:
+    """The XSDs in schema/ behind grammar files named <xsd>.exi (as tools/build_exi.py writes them)."""
+    out = []
+    for p in paths:
+        name = p.name[:-4] if p.name.endswith(".exi") else p.name
+        src = ROOT / "schema" / name
+        if not src.exists():
+            raise ExiError(f"no source XSD {src} for {p} (needed for restricted character sets)")
+        out.append(src)
+    return out
+
+
 DEFAULT_SCHEMAS = [
     BUILD / "schema" / "A-GRA_MessageDefinitions_v6_0_a.xsd.exi",
     BUILD / "schema" / "A-GRA_SecurityMarkings_v6_0_a.xsd.exi",
@@ -243,7 +257,8 @@ def _load(path: Path) -> ctypes.CDLL:
                 raise ExiError(f"missing {path}; run: uv run python tools/build_exi.py")
             lib = ctypes.CDLL(str(path))
             lib.agra_exi_open.restype = c_void_p
-            lib.agra_exi_open.argtypes = [POINTER(c_char_p), POINTER(c_size_t), c_int, c_void_p, c_size_t]
+            lib.agra_exi_open.argtypes = [POINTER(c_char_p), POINTER(c_size_t), c_int, c_char_p, c_size_t,
+                                          c_void_p, c_size_t]
             lib.agra_exi_close.restype = None
             lib.agra_exi_close.argtypes = [c_void_p]
             for fn in (lib.agra_exi_encode, lib.agra_exi_decode):
@@ -289,7 +304,8 @@ class ExiCodec:
     """
 
     def __init__(self, lib: Path | None = None, schemas: list[Path] | None = None,
-                 strict: bool = True, options: bool = True, cookie: bool = False, dtr: bool = True):
+                 strict: bool = True, options: bool = True, cookie: bool = False, dtr: bool = True,
+                 rcs: bool = True):
         self._lib = _load(lib or DEFAULT_LIB)
         self._handle = None
         self._lock = threading.Lock()
@@ -298,9 +314,12 @@ class ExiCodec:
         if missing:
             raise ExiError(f"missing {missing[0]}; run: uv run python tools/build_exi.py")
         docs = [p.read_bytes() for p in paths]
+        # Restricted character sets (EXI 1.0 7.1.10.1) from the pattern facets of the source XSDs.
+        # rcs=False reproduces exip's original, non-conforming encoding of such strings.
+        table = rcs_table(source_schemas(paths)) if rcs else b""
         err = (c_char * _ERR_LEN)()
         handle = self._lib.agra_exi_open((c_char_p * len(docs))(*docs), (c_size_t * len(docs))(*map(len, docs)),
-                                         len(docs), err, _ERR_LEN)
+                                         len(docs), table, len(table), err, _ERR_LEN)
         if not handle:
             raise ExiError(err.value.decode("utf-8", "replace") or "grammar generation failed")
         self._handle = handle

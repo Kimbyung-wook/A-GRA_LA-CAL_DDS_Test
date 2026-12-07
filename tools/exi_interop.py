@@ -1,15 +1,18 @@
-"""EXI interoperability check: exip (C, dms/exi.py) <-> EXIficient (Java, tools/exificient/ExiBridge.java).
+"""EXI interoperability check: exip (C, dms/exi.py) and EXIficient (Java, tools/exificient/ExiBridge.java).
 
-For every A-GRA message (minimal valid instance from tools/json_skeleton.py):
-  C -> Java: ExiCodec encodes, EXIficient decodes
-  Java -> C: EXIficient encodes, ExiCodec decodes
+For every A-GRA message (minimal valid instance from tools/json_skeleton.py) four exchanges are checked:
+  C -> C        ExiCodec encodes, ExiCodec decodes
+  Java -> Java  EXIficient encodes, EXIficient decodes
+  C -> Java     ExiCodec encodes, EXIficient decodes
+  Java -> C     EXIficient encodes, ExiCodec decodes
 Each decoded document must pass the XSD and carry the same content as the original (compared as OMS JSON).
-Also reports how many EXI streams are byte-identical between the two encoders.
+It also counts the EXI streams that are byte-identical between the two encoders.
 
-Needs a JDK and the EXIficient jars (not in git):
+Needs a JDK and the EXIficient jars (not in git, see docs/dms_gateway.md):
     third_party/jdk/<jdk>/bin/java, third_party/exificient-1.0.7/*.jar
 Usage:
     uv run python tools/exi_interop.py [--dtr] [--limit N] [--keep]
+tests/test_exi_interop.py runs the same check when the JDK and jars are present.
 """
 from __future__ import annotations
 
@@ -31,34 +34,127 @@ from tools.json_skeleton import SkeletonBuilder  # noqa: E402
 
 THIRD = ROOT / "third_party"
 JARS = THIRD / "exificient-1.0.7"
-BRIDGE = ROOT / "tools" / "exificient" / "ExiBridge.java"
+TOOLS = ROOT / "tools" / "exificient"
 XSDS = ["A-GRA_MessageDefinitions_v6_0_a.xsd", "A-GRA_SecurityMarkings_v6_0_a.xsd"]
+DIRECTIONS = {"c2c": "C -> C", "j2j": "Java -> Java", "c2j": "C -> Java", "j2c": "Java -> C"}
 
 
-def find_java() -> Path:
+def find_java() -> Path | None:
     found = sorted(THIRD.glob("jdk/*/bin/java.exe")) + sorted(THIRD.glob("jdk/*/bin/java"))
     if found:
         return found[-1]
     on_path = shutil.which("java")
-    if on_path:
-        return Path(on_path)
-    raise SystemExit("no JDK: unpack one into third_party/jdk/ (see docs/dms_gateway.md)")
+    return Path(on_path) if on_path else None
 
 
-def run_bridge(java: Path, mode: str, grammar: Path, src: Path, dst: Path) -> str:
-    cp = str(JARS / "*")
-    r = subprocess.run([str(java), "-cp", cp, str(BRIDGE), mode, str(grammar), str(src), str(dst)],
+def available() -> bool:
+    """True when a JDK and the EXIficient jars are present."""
+    return find_java() is not None and any(JARS.glob("exificient-*.jar"))
+
+
+def run_java(java: Path, source: str, *args: str) -> str:
+    r = subprocess.run([str(java), "-cp", str(JARS / "*"), str(TOOLS / source), *map(str, args)],
                        capture_output=True, text=True)
     if r.returncode:
-        raise SystemExit(f"ExiBridge {mode} failed:\n{r.stdout}\n{r.stderr}")
+        raise RuntimeError(f"{source} failed:\n{r.stdout}\n{r.stderr}")
     return r.stdout.strip()
 
 
-def content(codec: OmsJsonCodec, xml: bytes):
+def _content(codec: OmsJsonCodec, xml: bytes):
     """Validated OMS JSON of a document, so prefixes and number spelling do not count as differences."""
     root = etree.fromstring(xml)
     codec.validate_xml(root)
     return codec.xml_to_json(root)
+
+
+def _first_line(path: Path) -> str:
+    return path.read_text(encoding="utf-8").splitlines()[0] if path.exists() else "no output"
+
+
+def run(limit: int | None = None, dtr: bool = False, keep: bool = False, log=print) -> dict:
+    """Run the four exchanges. Returns {"total", "identical_bytes", "failures": {direction: {name: reason}},
+    "work"}; "work" is the folder with all files when keep is set."""
+    java = find_java()
+    if java is None or not available():
+        raise RuntimeError("no JDK or EXIficient jars under third_party/ (see docs/dms_gateway.md)")
+    codec = OmsJsonCodec()
+    builder = SkeletonBuilder(codec)
+    names = codec.message_names()[:limit] if limit else codec.message_names()
+    work = Path(tempfile.mkdtemp(prefix="exi_interop_"))
+    d = {k: work / k for k in ("grammar", "xml", "c_exi", "j_exi", "c2j", "j2j")}
+    for p in d.values():
+        p.mkdir()
+    for name in XSDS:
+        (d["grammar"] / name).write_bytes(grammar_xsd((ROOT / "schema" / name).read_bytes()))
+    grammar = d["grammar"] / XSDS[0]
+
+    failures: dict[str, dict[str, str]] = {k: {} for k in DIRECTIONS}
+    wanted: dict[str, object] = {}
+    identical = 0
+    with ExiCodec(dtr=dtr) as exi:
+        for name in names:
+            xml = codec.to_xml_bytes(builder.message(name))
+            wanted[name] = _content(codec, xml)
+            (d["xml"] / f"{name}.xml").write_bytes(xml)
+            try:
+                (d["c_exi"] / f"{name}.exi").write_bytes(exi.encode(xml))
+            except ExiError as e:
+                failures["c2c"][name] = failures["c2j"][name] = f"exip could not encode: {e}"
+
+        log(run_java(java, "ExiBridge.java", "encode", grammar, d["xml"], d["j_exi"]) + " (Java encoder)")
+        log(run_java(java, "ExiBridge.java", "decode", grammar, d["c_exi"], d["c2j"]) + " (Java decoder on C streams)")
+        log(run_java(java, "ExiBridge.java", "decode", grammar, d["j_exi"], d["j2j"]) + " (Java decoder on Java streams)")
+
+        def check(direction: str, name: str, decode) -> None:
+            if name in failures[direction]:
+                return
+            try:
+                got = _content(codec, decode())
+            except (ExiError, InvalidMessage, etree.XMLSyntaxError, OSError) as e:
+                failures[direction][name] = f"{type(e).__name__}: {e}"
+                return
+            if got != wanted[name]:
+                failures[direction][name] = "content differs"
+
+        for name in names:
+            c_exi, j_exi = d["c_exi"] / f"{name}.exi", d["j_exi"] / f"{name}.exi"
+            if not j_exi.exists():
+                failures["j2j"][name] = failures["j2c"][name] = \
+                    "EXIficient could not encode: " + _first_line(d["j_exi"] / f"{name}.err")
+            if c_exi.exists() and j_exi.exists() and c_exi.read_bytes() == j_exi.read_bytes():
+                identical += 1
+            check("c2c", name, lambda: exi.decode(c_exi.read_bytes()))
+            if not (d["c2j"] / f"{name}.xml").exists() and name not in failures["c2j"]:
+                failures["c2j"][name] = "EXIficient could not decode: " + _first_line(d["c2j"] / f"{name}.err")
+            check("c2j", name, lambda: (d["c2j"] / f"{name}.xml").read_bytes())
+            if not (d["j2j"] / f"{name}.xml").exists() and name not in failures["j2j"]:
+                failures["j2j"][name] = "EXIficient could not decode: " + _first_line(d["j2j"] / f"{name}.err")
+            check("j2j", name, lambda: (d["j2j"] / f"{name}.xml").read_bytes())
+            check("j2c", name, lambda: exi.decode(j_exi.read_bytes()))
+
+    if not keep:
+        shutil.rmtree(work, ignore_errors=True)
+    return {"total": len(names), "identical_bytes": identical, "failures": failures,
+            "work": str(work) if keep else None, "java": str(java), "dtr": dtr}
+
+
+def report(result: dict, log=print) -> bool:
+    total = result["total"]
+    log(f"messages: {total}, DTR {'on' if result['dtr'] else 'off'}, java: {result['java']}")
+    ok = True
+    for key, label in DIRECTIONS.items():
+        bad = result["failures"][key]
+        ok &= not bad
+        log(f"{label}: {total - len(bad)}/{total} identical content")
+        kinds: dict[str, list[str]] = {}
+        for n, r in bad.items():
+            kinds.setdefault(r.split(":")[0], []).append(n)
+        for kind, members in sorted(kinds.items(), key=lambda kv: -len(kv[1])):
+            log(f"  {len(members):4d} {kind}: e.g. {members[0]}: {bad[members[0]][:200]}")
+    log(f"byte-identical EXI streams (C vs Java encoder): {result['identical_bytes']}/{total}")
+    if result["work"]:
+        log(f"work folder: {result['work']}")
+    return ok
 
 
 def main() -> int:
@@ -67,82 +163,9 @@ def main() -> int:
     ap.add_argument("--limit", type=int, help="check only the first N messages")
     ap.add_argument("--keep", action="store_true", help="keep the work folder and print its path")
     args = ap.parse_args()
-
-    java = find_java()
-    codec = OmsJsonCodec()
-    builder = SkeletonBuilder(codec)
-    names = codec.message_names()[: args.limit] if args.limit else codec.message_names()
-    work = Path(tempfile.mkdtemp(prefix="exi_interop_"))
-    dirs = {k: work / k for k in ("grammar", "xml", "c_exi", "c2j", "j_exi")}
-    for d in dirs.values():
-        d.mkdir()
-    for name in XSDS:
-        (dirs["grammar"] / name).write_bytes(grammar_xsd((ROOT / "schema" / name).read_bytes()))
-    grammar = dirs["grammar"] / XSDS[0]
-
-    originals: dict[str, bytes] = {}
-    c_fail: dict[str, str] = {}
-    with ExiCodec(dtr=args.dtr) as exi:
-        for name in names:
-            xml = codec.to_xml_bytes(builder.message(name))
-            originals[name] = xml
-            (dirs["xml"] / f"{name}.xml").write_bytes(xml)
-            try:
-                (dirs["c_exi"] / f"{name}.exi").write_bytes(exi.encode(xml))
-            except ExiError as e:
-                c_fail[name] = str(e)
-
-        print(run_bridge(java, "decode", grammar, dirs["c_exi"], dirs["c2j"]), "(C -> Java)")
-        print(run_bridge(java, "encode", grammar, dirs["xml"], dirs["j_exi"]), "(Java encoder)")
-
-        results = {"c2j": {}, "j2c": {}}
-        identical = 0
-        for name, xml in originals.items():
-            want = content(codec, xml)
-            # C -> Java
-            out = dirs["c2j"] / f"{name}.xml"
-            if name in c_fail:
-                results["c2j"][name] = f"exip could not encode: {c_fail[name]}"
-            elif not out.exists():
-                err = (dirs["c2j"] / f"{name}.err").read_text(encoding="utf-8").splitlines()[0]
-                results["c2j"][name] = f"EXIficient could not decode: {err}"
-            else:
-                try:
-                    got = content(codec, out.read_bytes())
-                    results["c2j"][name] = None if got == want else "content differs"
-                except (InvalidMessage, etree.XMLSyntaxError) as e:
-                    results["c2j"][name] = f"decoded document invalid: {e}"
-            # Java -> C
-            jx = dirs["j_exi"] / f"{name}.exi"
-            if not jx.exists():
-                err = (dirs["j_exi"] / f"{name}.err").read_text(encoding="utf-8").splitlines()[0]
-                results["j2c"][name] = f"EXIficient could not encode: {err}"
-                continue
-            data = jx.read_bytes()
-            cx = dirs["c_exi"] / f"{name}.exi"
-            identical += cx.exists() and cx.read_bytes() == data
-            try:
-                got = content(codec, exi.decode(data))
-                results["j2c"][name] = None if got == want else "content differs"
-            except (ExiError, InvalidMessage, etree.XMLSyntaxError) as e:
-                results["j2c"][name] = f"exip could not decode: {e}"
-
-    total = len(originals)
-    print(f"messages: {total}, DTR {'on' if args.dtr else 'off'}, java: {java}")
-    for key, label in (("c2j", "C -> Java"), ("j2c", "Java -> C")):
-        bad = {n: r for n, r in results[key].items() if r}
-        print(f"{label}: {total - len(bad)}/{total} identical content")
-        kinds: dict[str, list[str]] = {}
-        for n, r in bad.items():
-            kinds.setdefault(r.split(":")[0], []).append(n)
-        for kind, members in sorted(kinds.items(), key=lambda kv: -len(kv[1])):
-            print(f"  {len(members):4d} {kind}: e.g. {members[0]}: {bad[members[0]][:200]}")
-    print(f"byte-identical EXI streams (C vs Java encoder): {identical}/{total}")
-    if args.keep:
-        print(f"work folder: {work}")
-    else:
-        shutil.rmtree(work, ignore_errors=True)
-    return 0 if all(r is None for k in results for r in results[k].values()) else 1
+    if not available():
+        raise SystemExit("no JDK or EXIficient jars under third_party/ (see docs/dms_gateway.md)")
+    return 0 if report(run(args.limit, args.dtr, args.keep)) else 1
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@
 - [확인] 2026-12-07 la-cal-harness(`c28a612`) `standard`·`exhaustive` 72/72 통과, CERT 14/14(서버 `4f77382`, 서버 1대·PC 1대), 적합성 확인서 작성(`cb27e18`) — 문서 영향: docs/compliance.md, docs/VERIFY_LOG.md#기록 — 반영: ☑
 - [확인] 2026-11-08/09 사용자 결정: HLA 연동과 서버 간 연동 설계는 보류 — 문서 영향: docs/guide.md#7-남은-과제, README.md#지금-상태 — 반영: ☑
 - [확인] 2026-11-09 사용자 확인: 다른 EXI 구현과 원본 IDL은 구하지 못해 DMS 게이트웨이 상호운용은 미확인 — 문서 영향: docs/guide.md#7-남은-과제, docs/dms_gateway.md#제약 — 반영: ☑
+- [기능] 2026-12-07 exip에 제한 문자 집합(Restricted Character Set) 구현(`dms/exi_rcs.py`, `agra_rcs_*`)과 스트림 끝 쓰레기 바이트 수정. EXIficient와 860종 C↔C·Java↔Java·C→Java·Java→C 모두 통과, 바이트 860/860 일치. 깨진 데이터 5만 건 오류 6 없음, 메모리 0.23 GiB 유지. 전체 시험 148개 3회 연속 통과 — 문서 영향: docs/dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy, README.md#지금-상태, docs/guide.md#7-남은-과제 — 반영: ☑
 - [확인] 2026-12-07 EXI 상호운용 시험(`tools/exi_interop.py`, EXIficient 1.0.7, Temurin JDK 25.0.5.1): 860종 C→Java·Java→C 모두 0/860. 원인은 exip의 제한 문자 집합(Restricted Character Set) 미구현 — 문서 영향: docs/dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy, README.md#지금-상태, docs/guide.md#7-남은-과제 — 반영: ☑
 - [기능] 2026-12-07 무선 수신 EXI 디코딩을 메모리 상한(기본 1 GiB)이 있는 별도 프로세스로 분리(`dms/exi_worker.py`), 충돌·멈춤 시 메시지만 버리고 작업 프로세스 재시작, 1만 건마다 교체. 전체 시험 128개 3회 연속 통과 — 문서 영향: docs/dms_gateway.md#수신-디코딩-분리-dmsexi_workerpy — 반영: ☑
 - [문서] 2026-12-07 exip 깨진 데이터 시험의 목적·방법, 결함 발견 경위와 영향 추가(사용자 요청) — 문서 영향: docs/dms_gateway.md#깨진-데이터-시험과-결함-발견-경위 — 반영: ☑

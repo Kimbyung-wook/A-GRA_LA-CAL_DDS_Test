@@ -68,6 +68,8 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 | `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | exip 기반 Schema-informed EXI 코덱(시험 단계) |
 | `dms/gateway.py`, `nodes/node_dms.py` | LA-CAL ⇄ DDS 무선 구간 DMS 게이트웨이(시험 단계) |
 | `dms/exi_worker.py` | 무선 수신 EXI를 메모리 상한이 있는 별도 프로세스에서 디코딩 |
+| `dms/exi_rcs.py` | XSD 패턴에서 EXI 제한 문자 집합 계산(exip 패치가 사용) |
+| `tools/exi_interop.py`, `tools/exificient/` | Java EXIficient와의 네 방향 상호운용 시험, 문자 집합 기준값 추출 |
 | `scripts/*.ps1` | 설치, 시험, 오프라인 패키지 준비([setup.md](setup.md)) |
 
 시퀀스 다이어그램: [sequence_dms.png](sequence_dms.png) (원본 [sequence_dms.drawio](sequence_dms.drawio), `tools/gen_sequence_drawio.py`로 생성)
@@ -112,7 +114,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 
 ## 7. 남은 과제
 - 서버 간 `CalEnvelope`의 EXI 페이로드(`encoding` 3)
-- exip의 제한 문자 집합 구현: 없으면 다른 EXI 구현과 통하지 않음(2026-12-07 EXIficient 시험 0/860, [dms_gateway.md](dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy))
+- DTR(특히 ICD 고유의 DateTimeTable)을 켠 상태의 다른 EXI 구현과의 상호운용 확인(EXIficient와는 `DTR`을 끈 상태로 860종 통과, [dms_gateway.md](dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy))
 - 원본 IDL과의 상호운용 확인(원본을 구하지 못함)
 - DDS-Security(mTLS): 보안 플러그인이 포함된 Cyclone DDS 빌드 필요
 - 서버 간 Subscription Group 조정(현재는 서버마다 한 번씩 전달)

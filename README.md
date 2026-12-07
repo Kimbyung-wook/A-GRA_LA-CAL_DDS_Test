@@ -19,14 +19,14 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 | 실시간 모니터, pub/sub 그래프 | 동작 | [실행과 모니터링](docs/running.md) |
 | DMS 무선 구간(게이트웨이, IDL, EXI) | 시험 단계 | [DMS 무선 구간](docs/dms_gateway.md) |
 | HLA 연동, 서버 간 연동 설계 | **보류**(2026-11-08/09 결정) | [길잡이 7장](docs/guide.md#7-남은-과제) |
-| EXI 상호운용 | **비호환 확인**: Java EXIficient와 860종 모두 통하지 않음(exip의 제한 문자 집합 미구현) | [DMS 무선 구간](docs/dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy) |
+| EXI 상호운용 | Java EXIficient와 860종 네 방향(C↔C, Java↔Java, C↔Java) 통과, 바이트까지 같음(`DTR` 끈 상태) | [DMS 무선 구간](docs/dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy) |
 | 미확인 | 원본 IDL과의 상호운용, DDS-Security, 여러 PC 사이 시험 | [길잡이 7장](docs/guide.md#7-남은-과제) |
 
 ## 5분 만에 실행하기
 [uv](https://docs.astral.sh/uv/)가 있으면 아래 명령만으로 환경 구성부터 시연까지 됩니다. Python 3.12.10은 uv가 자동으로 받습니다.
 ```
 uv sync                                      # .venv 생성 (uv.lock 고정 버전)
-uv run pytest                                # 자동 시험 128개
+uv run pytest                                # 자동 시험 148개
 uv run python tools/run_demo.py              # 서버 1대 시연
 uv run python tools/run_demo.py --dds        # DDS로 연결된 서버 2대 시연
 uv run python tools/run_demo.py --dds --live # 계속 실행하며 실시간 모니터 열기 (Ctrl+C로 종료)

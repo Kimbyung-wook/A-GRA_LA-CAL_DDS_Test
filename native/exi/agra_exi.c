@@ -55,8 +55,11 @@
 
 static const char XSI_NS[] = "http://www.w3.org/2001/XMLSchema-instance";
 
+struct rcs_state;
+
 typedef struct agra_exi {
     EXIPSchema schema;
+    struct rcs_state* rcs;  /* restricted character sets, see below */
 } agra_exi;
 
 struct err_buf {
@@ -956,11 +959,283 @@ static int decode_stream(EXIPSchema* schema, int flags, char* data, size_t n, st
     return 0;
 }
 
+/* ------------------------------------------------------------------ restricted character sets
+ *
+ * EXI 1.0 section 7.1.10.1: a string datatype whose pattern facet can only produce a bounded set of
+ * N <= 255 characters encodes every character of a string-table miss as an n-bit index into that set
+ * (n = ceil(log2(N + 1))); a character outside the set is written as index N followed by its code point.
+ * exip 0.5.4 left this as a TODO, so its output did not interoperate with conforming implementations.
+ *
+ * dms/exi_rcs.py computes the set of every pattern in the schema (matching EXIficient) and passes the
+ * table to agra_exi_open(). Hooks patched into exip by tools/build_exi.py call into the functions below:
+ * agra_rcs_begin/pattern/end while grammars are built (simple type id -> set; a restriction inherits the
+ * set of its base unless it has its own patterns, whose sets are united), and agra_rcs_encode/decode/
+ * check_len for string values. g_rcs points at the handle's state for the duration of a call.
+ * exip strings hold one byte per character, so a code point is the byte value (ASCII and Latin-1 only).
+ */
+struct rcs_set {
+    uint32_t* cp;          /* sorted code points */
+    unsigned n;
+    unsigned char bits;    /* ceil(log2(n + 1)) */
+};
+
+struct rcs_def {
+    unsigned char* pat;    /* pattern, UTF-8 bytes as exip holds it */
+    size_t plen;
+    struct rcs_set set;
+};
+
+struct rcs_state {
+    struct rcs_def* defs;
+    unsigned ndefs;
+    struct rcs_set** merged;  /* unions of several patterns of one restriction, owned */
+    unsigned nmerged, capmerged;
+    const struct rcs_set** by_type;  /* simple type id -> set or NULL */
+    size_t ntypes;
+    /* restriction being built */
+    const struct rcs_set* pending;
+    int own;        /* the restriction has its own pattern(s) */
+    int unbounded;  /* one of its own patterns has no restricted set */
+};
+
+#if defined(_MSC_VER)
+static __declspec(thread) struct rcs_state* g_rcs;
+#else
+static __thread struct rcs_state* g_rcs;
+#endif
+
+static int cmp_u32(const void* a, const void* b)
+{
+    uint32_t x = *(const uint32_t*)a, y = *(const uint32_t*)b;
+    return x < y ? -1 : x > y;
+}
+
+static void rcs_finish(struct rcs_set* s)
+{
+    s->bits = getBitsNumber(s->n);
+}
+
+/* Parse "<pattern hex> <cp> <cp> ...\n" lines. Returns 0 on success. */
+static int rcs_parse(struct rcs_state* st, const char* text, size_t len, struct err_buf* e)
+{
+    size_t pos = 0;
+    unsigned cap = 0;
+    while (pos < len) {
+        size_t end = pos, i;
+        struct rcs_def d;
+        const char* p;
+        char* q;
+        while (end < len && text[end] != '\n') end++;
+        if (end == pos) { pos = end + 1; continue; }
+        p = text + pos;
+        for (i = 0; p + i < text + end && p[i] != ' '; i++) {}
+        if (i % 2) { fail(e, "bad RCS table line"); return 1; }
+        d.plen = i / 2;
+        d.pat = (unsigned char*)malloc(d.plen + 1);
+        d.set.cp = (uint32_t*)malloc(sizeof(uint32_t) * 256);
+        d.set.n = 0;
+        if (!d.pat || !d.set.cp) { free(d.pat); free(d.set.cp); fail(e, "out of memory"); return 1; }
+        for (i = 0; i < d.plen; i++) {
+            int hi = hexval(p[2 * i]), lo = hexval(p[2 * i + 1]);
+            if (hi < 0 || lo < 0) { free(d.pat); free(d.set.cp); fail(e, "bad RCS table hex"); return 1; }
+            d.pat[i] = (unsigned char)(hi * 16 + lo);
+        }
+        q = (char*)p + 2 * d.plen;
+        while (q < text + end) {
+            char* stop;
+            unsigned long v;
+            while (q < text + end && *q == ' ') q++;
+            if (q >= text + end) break;
+            v = strtoul(q, &stop, 10);
+            if (stop == q || d.set.n >= 255) { free(d.pat); free(d.set.cp); fail(e, "bad RCS table code points"); return 1; }
+            d.set.cp[d.set.n++] = (uint32_t)v;
+            q = stop;
+        }
+        if (d.set.n == 0) { free(d.pat); free(d.set.cp); fail(e, "empty RCS"); return 1; }
+        qsort(d.set.cp, d.set.n, sizeof(uint32_t), cmp_u32);
+        rcs_finish(&d.set);
+        if (st->ndefs == cap) {
+            struct rcs_def* grown;
+            cap = cap ? cap * 2 : 64;
+            grown = (struct rcs_def*)realloc(st->defs, sizeof(*grown) * cap);
+            if (!grown) { free(d.pat); free(d.set.cp); fail(e, "out of memory"); return 1; }
+            st->defs = grown;
+        }
+        st->defs[st->ndefs++] = d;
+        pos = end + 1;
+    }
+    return 0;
+}
+
+static void rcs_free(struct rcs_state* st)
+{
+    unsigned i;
+    for (i = 0; i < st->ndefs; i++) { free(st->defs[i].pat); free(st->defs[i].set.cp); }
+    for (i = 0; i < st->nmerged; i++) { free(st->merged[i]->cp); free(st->merged[i]); }
+    free(st->defs);
+    free(st->merged);
+    free((void*)st->by_type);
+    memset(st, 0, sizeof(*st));
+}
+
+static const struct rcs_set* rcs_of(Index typeId)
+{
+    if (!g_rcs || typeId == INDEX_MAX || typeId >= g_rcs->ntypes) return NULL;
+    return g_rcs->by_type[typeId];
+}
+
+/* United set of a and b (both sorted); NULL when the union exceeds 255 characters or memory runs out. */
+static const struct rcs_set* rcs_union(struct rcs_state* st, const struct rcs_set* a, const struct rcs_set* b)
+{
+    struct rcs_set* u;
+    unsigned i = 0, j = 0;
+    if (st->nmerged == st->capmerged) {
+        unsigned cap = st->capmerged ? st->capmerged * 2 : 8;
+        struct rcs_set** grown = (struct rcs_set**)realloc(st->merged, sizeof(*grown) * cap);
+        if (!grown) return NULL;
+        st->merged = grown;
+        st->capmerged = cap;
+    }
+    u = (struct rcs_set*)malloc(sizeof(*u));
+    if (!u) return NULL;
+    u->cp = (uint32_t*)malloc(sizeof(uint32_t) * (a->n + b->n));
+    if (!u->cp) { free(u); return NULL; }
+    u->n = 0;
+    while (i < a->n || j < b->n) {
+        uint32_t v;
+        if (j >= b->n || (i < a->n && a->cp[i] < b->cp[j])) v = a->cp[i++];
+        else if (i >= a->n || b->cp[j] < a->cp[i]) v = b->cp[j++];
+        else { v = a->cp[i++]; j++; }
+        u->cp[u->n++] = v;
+    }
+    st->merged[st->nmerged++] = u;
+    if (u->n > 255) return NULL;
+    rcs_finish(u);
+    return u;
+}
+
+/* exip hook: a restriction of simple type baseTypeId starts. */
+void agra_rcs_begin(Index baseTypeId)
+{
+    if (!g_rcs) return;
+    g_rcs->pending = rcs_of(baseTypeId);
+    g_rcs->own = 0;
+    g_rcs->unbounded = 0;
+}
+
+/* exip hook: the restriction has a pattern facet with this value. */
+void agra_rcs_pattern(const String* value)
+{
+    struct rcs_state* st = g_rcs;
+    const struct rcs_set* found = NULL;
+    unsigned i;
+    if (!st) return;
+    for (i = 0; i < st->ndefs; i++) {
+        if (st->defs[i].plen == value->length && memcmp(st->defs[i].pat, value->str, value->length) == 0) {
+            found = &st->defs[i].set;
+            break;
+        }
+    }
+    if (!found)
+        st->unbounded = 1;  /* not in the table: the pattern allows every character */
+    if (st->unbounded)
+        st->pending = NULL;
+    else if (!st->own)
+        st->pending = found;
+    else {
+        st->pending = rcs_union(st, st->pending, found);
+        if (!st->pending) st->unbounded = 1;
+    }
+    st->own = 1;
+}
+
+/* exip hook: the restriction became simple type newTypeId with this content word. */
+void agra_rcs_end(Index newTypeId, uint32_t content)
+{
+    struct rcs_state* st = g_rcs;
+    if (!st) return;
+    if (newTypeId >= st->ntypes) {
+        size_t cap = st->ntypes ? st->ntypes : 64, k;
+        const struct rcs_set** grown;
+        while (cap <= newTypeId) cap *= 2;
+        grown = (const struct rcs_set**)realloc((void*)st->by_type, sizeof(*grown) * cap);
+        if (!grown) return;  /* the type then simply has no restricted set */
+        for (k = st->ntypes; k < cap; k++) grown[k] = NULL;
+        st->by_type = grown;
+        st->ntypes = cap;
+    }
+    st->by_type[newTypeId] = GET_EXI_TYPE(content) == VALUE_TYPE_STRING ? st->pending : NULL;
+}
+
+/* exip hook: characters of a string-table miss of a value of simple type typeId. */
+errorCode agra_rcs_encode(EXIStream* strm, const String* s, Index typeId)
+{
+    errorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;
+    const struct rcs_set* set = rcs_of(typeId);
+    Index i, pos = 0;
+    if (!set) return encodeStringOnly(strm, s);
+    for (i = 0; i < s->length; i++) {
+        uint32_t cp = (unsigned char)s->str[pos];
+        uint32_t* hit;
+        pos++;
+        hit = (uint32_t*)bsearch(&cp, set->cp, set->n, sizeof(uint32_t), cmp_u32);
+        if (hit) {
+            TRY(encodeNBitUnsignedInteger(strm, set->bits, (unsigned int)(hit - set->cp)));
+        } else {
+            TRY(encodeNBitUnsignedInteger(strm, set->bits, set->n));
+            TRY(encodeUnsignedInteger(strm, (UnsignedInteger)cp));
+        }
+    }
+    return EXIP_OK;
+}
+
+errorCode agra_rcs_decode(EXIStream* strm, Index len, String* s, Index typeId)
+{
+    errorCode tmp_err_code = EXIP_UNEXPECTED_ERROR;
+    const struct rcs_set* set = rcs_of(typeId);
+    Index i, pos = 0;
+    if (!set) return decodeStringOnly(strm, len, s);
+    s->length = len;
+    for (i = 0; i < len; i++) {
+        unsigned int idx = 0;
+        uint32_t cp;
+        TRY(decodeNBitUnsignedInteger(strm, set->bits, &idx));
+        if (idx < set->n)
+            cp = set->cp[idx];
+        else if (idx == set->n) {
+            UnsignedInteger v = 0;
+            TRY(decodeUnsignedInteger(strm, &v));
+            if (v > 0x10FFFF) return EXIP_INVALID_EXI_INPUT;
+            cp = (uint32_t)v;
+        } else
+            return EXIP_INVALID_EXI_INPUT;
+        TRY(writeCharToString(s, cp, &pos));
+    }
+    return EXIP_OK;
+}
+
+/* Like agra_check_len, for a value of typeId: a restricted character takes at least `bits` bits. */
+errorCode agra_rcs_check_len(EXIStream* strm, UnsignedInteger len, Index typeId)
+{
+    const struct rcs_set* set = rcs_of(typeId);
+    UnsignedInteger avail_bits;
+    if (!set) return agra_check_len(strm, len);
+    if (strm->buffer.ioStrm.readWriteToStream != NULL) return EXIP_OK;
+    if (strm->context.bufferIndx > strm->buffer.bufContent) return EXIP_INVALID_EXI_INPUT;
+    avail_bits = (UnsignedInteger)(strm->buffer.bufContent - strm->context.bufferIndx) * 8u;
+    if (avail_bits < strm->context.bitPointer) return EXIP_INVALID_EXI_INPUT;
+    avail_bits -= strm->context.bitPointer;
+    if (len > avail_bits / set->bits) return EXIP_INVALID_EXI_INPUT;
+    return EXIP_OK;
+}
+
 /* ------------------------------------------------------------------ exported API */
 
 /* Build grammars from XSD documents encoded as schema-less EXI with Preserve.prefixes.
+ * rcs/rcs_len: restricted character set table from dms/exi_rcs.py (may be empty).
  * Returns a handle, or NULL with the reason in err. */
-AGRA_EXPORT agra_exi* agra_exi_open(const char* const* docs, const size_t* lens, int count, char* err, size_t err_len)
+AGRA_EXPORT agra_exi* agra_exi_open(const char* const* docs, const size_t* lens, int count,
+                                    const char* rcs, size_t rcs_len, char* err, size_t err_len)
 {
     struct err_buf e;
     BinaryBuffer buf[MAX_SCHEMA_FILES];
@@ -982,9 +1257,18 @@ AGRA_EXPORT agra_exi* agra_exi_open(const char* const* docs, const size_t* lens,
     }
     h = (agra_exi*)malloc(sizeof(*h));
     if (!h) { fail(&e, "out of memory"); goto done; }
+    h->rcs = (struct rcs_state*)calloc(1, sizeof(struct rcs_state));
+    if (!h->rcs) { free(h); h = NULL; fail(&e, "out of memory"); goto done; }
+    if (rcs_len && rcs_parse(h->rcs, rcs, rcs_len, &e)) {
+        rcs_free(h->rcs); free(h->rcs); free(h); h = NULL; goto done;
+    }
+    g_rcs = h->rcs;
     rc = generateSchemaInformedGrammars(buf, (unsigned int)count, SCHEMA_FORMAT_XSD_EXI, NULL, &h->schema, NULL);
+    g_rcs = NULL;
     if (rc != EXIP_OK) {
         fail(&e, "grammar generation failed (exip error %d)", (int)rc);
+        rcs_free(h->rcs);
+        free(h->rcs);
         free(h);
         h = NULL;
     }
@@ -998,6 +1282,8 @@ AGRA_EXPORT void agra_exi_close(agra_exi* h)
 {
     if (h) {
         destroySchema(&h->schema);
+        rcs_free(h->rcs);
+        free(h->rcs);
         free(h);
     }
 }
@@ -1019,7 +1305,9 @@ AGRA_EXPORT int agra_exi_encode(agra_exi* h, int flags, const char* events, size
     copy[n] = '\0';
     sink_put(&s, "", 0); /* never hand back NULL for an empty result */
     if (flags & AGRA_DTR) g_dt = &dt;
+    g_rcs = h ? h->rcs : NULL;
     rc = encode_events(h ? &h->schema : NULL, flags, copy, &s, &e);
+    g_rcs = NULL;
     g_dt = NULL;
     free(dt.e);
     free(copy);
@@ -1043,7 +1331,9 @@ AGRA_EXPORT int agra_exi_decode(agra_exi* h, int flags, const char* data, size_t
     memcpy(copy, data, n);
     sink_put(&s, "", 0);
     if (flags & AGRA_DTR) g_dt = &dt;
+    g_rcs = h ? h->rcs : NULL;
     rc = decode_stream(h ? &h->schema : NULL, flags, copy, n, &s, &e);
+    g_rcs = NULL;
     g_dt = NULL;
     free(dt.e);
     free(copy);

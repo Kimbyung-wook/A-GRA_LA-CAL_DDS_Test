@@ -19,14 +19,14 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 | Live monitor, pub/sub graph | Working | [Running and monitoring](docs/running_en.md) |
 | DMS over-the-air hop (gateway, IDL, EXI) | Trial stage | [DMS over-the-air](docs/dms_gateway_en.md) |
 | HLA integration, server-to-server design | **On hold** (decided 2026-11-08/09) | [Guide section 7](docs/guide_en.md#7-open-items) |
-| EXI interoperability | **Found incompatible**: none of the 860 messages pass with Java EXIficient (exip lacks Restricted Character Sets) | [DMS over-the-air](docs/dms_gateway_en.md#interoperability-check-with-another-exi-implementation-toolsexi_interoppy) |
+| EXI interoperability | All 860 messages pass with Java EXIficient in four directions (C <-> C, Java <-> Java, C <-> Java), byte-identical (DTRs off) | [DMS over-the-air](docs/dms_gateway_en.md#interoperability-check-with-another-exi-implementation-toolsexi_interoppy) |
 | Not verified | Interoperability with the original IDL, DDS-Security, tests across several PCs | [Guide section 7](docs/guide_en.md#7-open-items) |
 
 ## Run it in five minutes
 With [uv](https://docs.astral.sh/uv/) these commands go from setup to demo; uv fetches Python 3.12.10 itself.
 ```
 uv sync                                      # create .venv (versions pinned in uv.lock)
-uv run pytest                                # 128 automated tests
+uv run pytest                                # 148 automated tests
 uv run python tools/run_demo.py              # one-server demo
 uv run python tools/run_demo.py --dds        # two servers linked by DDS
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)

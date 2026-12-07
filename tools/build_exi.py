@@ -135,9 +135,11 @@ PATCHES = [
     (
         "src/contentIO/src/bodyDecode.c",
         "\t\tTRY(allocateStringMemory(&value->str, vStrLen));\n\t\tTRY(decodeStringOnly(strm, vStrLen, value));\n",
-        "\t\tTRY(agra_check_len(strm, vStrLen)); /* agra_lacal fix: bound and free on error */\n"
+        # Bound the length (per restricted character set when the type has one, see the RCS hooks below),
+        # free the buffer on error, and decode the characters through the RCS hook.
+        "\t\tTRY(agra_rcs_check_len(strm, vStrLen, typeId)); /* agra_lacal fix: bound and free on error */\n"
         "\t\tTRY(allocateStringMemory(&value->str, vStrLen));\n"
-        "\t\tTRY_CATCH(decodeStringOnly(strm, vStrLen, value), EXIP_MFREE(value->str));\n",
+        "\t\tTRY_CATCH(agra_rcs_decode(strm, vStrLen, value, typeId), EXIP_MFREE(value->str)); /* agra_lacal RCS hook */\n",
     ),
     (
         "src/contentIO/src/bodyDecode.c",
@@ -173,6 +175,80 @@ PATCHES = [
         "src/contentIO/src/bodyEncode.c",
         "\telse // local-name table miss\n\t{\n\t\tString copiedLN;\n",
         "\telse // local-name table miss\n\t{\n\t\tString copiedLN;\n" + REJECT_MISS,
+    ),
+    # EXI Restricted Character Sets (EXI 1.0 7.1.10.1), left as TODO in exip: strings whose pattern facet
+    # bounds their characters must encode each character as an index into that set, or other EXI
+    # implementations cannot read the stream (tools/exi_interop.py found 0/860 against EXIficient).
+    # The sets come from dms/exi_rcs.py; these hooks call native/exi/agra_exi.c (agra_rcs_*).
+    (
+        "src/grammarGen/src/treeTableToGrammars.c",
+        '#include "grammars.h"\n',
+        '#include "grammars.h"\n\n'
+        "/* agra_lacal: restricted character set hooks, native/exi/agra_exi.c */\n"
+        "void agra_rcs_begin(Index baseTypeId);\nvoid agra_rcs_pattern(const String* value);\n"
+        "void agra_rcs_end(Index newTypeId, uint32_t content);\n",
+    ),
+    (
+        "src/grammarGen/src/treeTableToGrammars.c",
+        "\tnewSimpleType.length = ctx->schema->simpleTypeTable.sType[typeId].length;\n\n"
+        "\ttmpEntry = resEntry->entry->child.entry;\n",
+        "\tnewSimpleType.length = ctx->schema->simpleTypeTable.sType[typeId].length;\n"
+        "\tagra_rcs_begin(typeId); /* agra_lacal RCS hook */\n\n"
+        "\ttmpEntry = resEntry->entry->child.entry;\n",
+    ),
+    (
+        "src/grammarGen/src/treeTableToGrammars.c",
+        "\t\t\tSET_TYPE_FACET(newSimpleType.content, TYPE_FACET_PATTERN);\n",
+        "\t\t\tSET_TYPE_FACET(newSimpleType.content, TYPE_FACET_PATTERN);\n"
+        "\t\t\tagra_rcs_pattern(&tmpEntry->attributePointers[ATTRIBUTE_VALUE]); /* agra_lacal RCS hook */\n",
+    ),
+    (
+        "src/grammarGen/src/treeTableToGrammars.c",
+        "\tTRY(addDynEntry(&ctx->schema->simpleTypeTable.dynArray, &newSimpleType, &simpleTypeId));\n",
+        "\tTRY(addDynEntry(&ctx->schema->simpleTypeTable.dynArray, &newSimpleType, &simpleTypeId));\n"
+        "\tagra_rcs_end(simpleTypeId, newSimpleType.content); /* agra_lacal RCS hook */\n",
+    ),
+    (
+        "src/contentIO/src/bodyEncode.c",
+        '#include "ioUtil.h"\n',
+        '#include "ioUtil.h"\n\n'
+        "errorCode agra_rcs_encode(EXIStream* strm, const String* s, Index typeId); /* agra_lacal RCS hook */\n",
+    ),
+    (
+        "src/contentIO/src/bodyEncode.c",
+        "\t\t\tTRY(encodeUnsignedInteger(strm, (UnsignedInteger)(strng.length + 2)));\n"
+        "\t\t\tTRY(encodeStringOnly(strm, &strng));\n",
+        "\t\t\tTRY(encodeUnsignedInteger(strm, (UnsignedInteger)(strng.length + 2)));\n"
+        "\t\t\tTRY(agra_rcs_encode(strm, &strng, typeId)); /* agra_lacal RCS hook */\n",
+    ),
+    (
+        "src/contentIO/include/bodyDecode.h",
+        "errorCode decodeStringValue(EXIStream* strm, QNameID qnameID, String* value);",
+        "errorCode decodeStringValue(EXIStream* strm, QNameID qnameID, String* value, Index typeId); /* agra_lacal: typeId for RCS */",
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "errorCode decodeStringValue(EXIStream* strm, QNameID qnameID, String* value)\n",
+        "errorCode agra_rcs_decode(EXIStream* strm, Index len, String* s, Index typeId); /* agra_lacal RCS hooks */\n"
+        "errorCode agra_rcs_check_len(EXIStream* strm, UnsignedInteger len, Index typeId);\n\n"
+        "errorCode decodeStringValue(EXIStream* strm, QNameID qnameID, String* value, Index typeId)\n",
+    ),
+    (
+        "src/contentIO/src/bodyDecode.c",
+        "\t\t\t\tTRY(decodeStringValue(strm, localQNameID, &value));\n",
+        "\t\t\t\tTRY(decodeStringValue(strm, localQNameID, &value, typeId)); /* agra_lacal: typeId for RCS */\n",
+    ),
+    # closeEXIStream always wrote bufferIndx + 1 bytes. When the stream ends on a byte boundary that last
+    # byte holds no bits of this stream, only stale buffer content, which then went out over the air
+    # (found as a 1-byte difference from EXIficient in 81 of 860 messages).
+    (
+        "src/contentIO/src/EXISerializer.c",
+        "\t\tif((Index)strm->buffer.ioStrm.readWriteToStream(strm->buffer.buf, strm->context.bufferIndx + 1, "
+        "strm->buffer.ioStrm.stream) < strm->context.bufferIndx + 1)\n",
+        "\t\tIndex agraLen = strm->context.bufferIndx + (strm->context.bitPointer != 0 ? 1 : 0); "
+        "/* agra_lacal fix: no stale trailing byte */\n"
+        "\t\tif((Index)strm->buffer.ioStrm.readWriteToStream(strm->buffer.buf, agraLen, "
+        "strm->buffer.ioStrm.stream) < agraLen)\n",
     ),
     # Hooks for the ICD Table 8-31 DateTimeTable DTR, implemented in native/exi/agra_exi.c.
     (
