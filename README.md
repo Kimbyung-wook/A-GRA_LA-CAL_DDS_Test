@@ -7,9 +7,44 @@
 * 연결 방식은 **OMS LA-CAL**(Language-Agnostic CAL, OMSC-SPC-013 RevB)입니다. 프로그래밍 언어와 상관없이 WebSocket과 OMS JSON으로 메시지 통로(CAL Server)에 붙는 규격입니다.
 * CAL Server끼리는 **Cyclone DDS**로 연결합니다. 데모 노드 두 개가 MS 인터페이스의 DMS 최소 메시지 세트(MMS)를 주고받습니다.
 
+```mermaid
+flowchart LR
+    A["node_a<br/>MA · ma_core"] <-->|"WebSocket owp<br/>OMS JSON"| SA["CAL Server A<br/>LA-CAL"]
+    SA <-->|"Cyclone DDS<br/>CalEnvelope"| SB["CAL Server B<br/>LA-CAL"]
+    SB <-->|"WebSocket owp<br/>OMS JSON"| B["node_b<br/>DMS 모사 · ms_dms"]
 ```
-node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cyclone DDS ══ CAL Server B ◄──WS── node_b (DMS 모사, "ms_dms")
-```
+
+## CAL이란? (처음 보는 분께)
+**OMS**(Open Mission Systems)는 정부 소유의 개방형 임무 시스템 아키텍처 표준이고, **CAL**(Critical Abstraction Layer)은 그 안에서 프로그램끼리 메시지를 주고받는 표준 API입니다. A-GRA는 기체 안의 소프트웨어 사이에 이 CAL을 쓰도록 요구합니다([A-GRA ICD](https://gitlab.com/open-arsenal/a-gra/standard/-/blob/main/Documentation/ASK_6.0a_ICD.pdf) §3.3, §11).
+
+| 용어 | 뜻 |
+|---|---|
+| CAL Client | 메시지를 발행·구독하는 응용 프로그램(OMS 서비스 등). Service Identifier로 구분 |
+| CAL Server | CAL을 구현한 쪽. 응용의 주제(Client Topic)를 내부 주제(CAL Topic)에 대응시키고 ASB로 보냄 |
+| ASB | Abstract Service Bus. 플랫폼이 제공하는 실제 메시지 통로(미들웨어는 표준이 정하지 않음) |
+| CAL API | 응용과 플랫폼의 경계. 응용은 ASB가 무엇이든 같은 API로 발행·구독 |
+
+![OMS CAL 구조](docs/images/oms_cal.svg)
+
+*OMSC-SPC-013 RevB 그림 4.0-1(CAL Client Stack)과 4.7-1(CAL and Client Topics)을 다시 그린 것입니다. 점선 경계 위가 응용, 아래가 플랫폼의 CAL 구현입니다.*
+
+CAL은 두 계열이 있습니다([OMSC-STD-001](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/02_OMSC-STD-001_RevM_OMS_Standard_DandD_v2_5.docx) §6.5).
+- **Language-Specific CAL:** C++, Java 라이브러리를 응용에 직접 연결합니다([OMSC-SPC-001](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/04_OMSC-SPC-001_RevL_CAL_Specification_DandD_v2_5.docx)).
+- **Language-Agnostic CAL (LA-CAL):** 언어와 상관없이 WebSocket과 OMS JSON으로 CAL Server에 붙습니다([OMSC-SPC-013](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/20_OMSC-SPC-013_RevB_LanguageAgnostic_CAL_Specification_DandD_v2_5.docx)). 이 프로젝트가 구현한 쪽이며, 고른 이유는 [규격과 전송 형태](docs/protocol.md#la-cal을-선택한-이유)에 있습니다.
+
+## 이 프로젝트에서 LA-CAL의 역할
+이 저장소의 `server/`가 **CAL Server와 ASB 역할**을 맡고, 시연 노드와 시험 도구가 **CAL Client**로 붙습니다.
+
+![agra_lacal 시험 구조](docs/images/lacal_test_structure.svg)
+
+| 표준의 역할 | 이 프로젝트 |
+|---|---|
+| CAL Client | `nodes/node_a.py`(MA), `nodes/node_b.py`(DMS 모사), `nodes/node_dms.py`(실제 무선 구간), 시험 도구 |
+| CAL Server | `server/`: OWP 처리, OMS JSON ⇄ XML 변환과 A-GRA XSD 검증, 라우팅 |
+| ASB | Cyclone DDS(`server/backend_dds.py`): 서버 사이를 `lacal::CalEnvelope`로 연결 |
+
+- **시험 구성:** 서버 1대(로컬 라우팅)와 서버 2대(DDS 연결) 두 가지입니다. 공식 시험 도구 la-cal-harness는 서버 1대 구성에 밖에서 접속해 CERT 14개를 확인하고, pytest는 서버를 시험 안에서 띄웁니다([적합성 확인서](docs/compliance.md), [실행과 모니터링](docs/running.md)).
+- **기체 사이 무선 구간:** `node_b` 대신 `node_dms`를 쓰면 메시지가 EXI로 줄어 DDS 무선 구간을 지나갑니다([DMS 무선 구간](docs/dms_gateway.md)).
 
 ## 지금 상태
 | 구분 | 상태 | 자세히 |

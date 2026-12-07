@@ -15,3 +15,6 @@ native/exi/build/
 
 # Official LA-CAL test harness (cloned from Open Arsenal GitLab)
 la-cal-harness/
+
+# archify diagram workspaces (exported SVGs live in docs/images/)
+.archify/

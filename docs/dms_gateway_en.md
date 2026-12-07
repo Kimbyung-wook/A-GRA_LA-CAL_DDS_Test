@@ -8,6 +8,10 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address
 ```
 * EXI received over the air is decoded in a separate process (see "Isolated receive decoding"). Set its memory limit with `--decoder-memory-mib` (default 1024), or decode in-process with `--in-process-decode`.
 
+![DMS over-the-air structure](images/dms_over_the_air.svg)
+
+*A command from the MA on system A crosses the over-the-air hop to the MA on system B. EXI received over the air is decoded in a separate, memory-capped worker process. Diagram labels are in Korean.*
+
 ## Gateway (`dms/gateway.py`)
 * On the CAL side it handles `MA_TxDataPayloadCommand` and `MA_MessagingSubscriptionSettingCommand` and publishes `MA_RxDataPayload`, command status and `MA_MessagingSubscriptionStatus` at 1 Hz.
 * Over the air it writes `MA_DataPayloadWrapper` (CDR, EXI payload) on the message-name topics and on `id_<SystemID>` topics (RELIABLE), with the SystemID as UserData on participants, writers and readers.

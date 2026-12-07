@@ -8,6 +8,10 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <주소>
 ```
 * 무선으로 받은 EXI는 별도 디코딩 프로세스에서 풉니다(아래 "수신 디코딩 분리"). 메모리 상한은 `--decoder-memory-mib`(기본 1024), 같은 프로세스에서 풀려면 `--in-process-decode`.
 
+![DMS 무선 구간 구조](images/dms_over_the_air.svg)
+
+*시스템 A의 MA가 보낸 명령이 무선 구간을 거쳐 시스템 B의 MA에 도착하는 길. 무선으로 받은 EXI는 메모리 상한이 있는 별도 작업 프로세스에서 풉니다.*
+
 ## 게이트웨이 (`dms/gateway.py`)
 * CAL 쪽에서 `MA_TxDataPayloadCommand`, `MA_MessagingSubscriptionSettingCommand`를 처리하고 `MA_RxDataPayload`, 명령 상태, 1 Hz `MA_MessagingSubscriptionStatus`를 발행합니다.
 * 무선 쪽은 메시지 이름 토픽과 `id_<SystemID>` 토픽(RELIABLE)에 `MA_DataPayloadWrapper`(CDR, EXI 페이로드)를 쓰고, Participant·Writer·Reader의 UserData에 SystemID를 넣습니다.

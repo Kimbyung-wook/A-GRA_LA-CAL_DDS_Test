@@ -7,9 +7,44 @@
 * Programs connect through **OMS LA-CAL** (Language-Agnostic CAL, OMSC-SPC-013 RevB): any language reaches the message bus (CAL Server) over WebSocket and OMS JSON.
 * CAL Servers are linked with **Cyclone DDS**. Two demo nodes exchange the MS-interface DMS Minimum Message Set (MMS).
 
+```mermaid
+flowchart LR
+    A["node_a<br/>MA · ma_core"] <-->|"WebSocket owp<br/>OMS JSON"| SA["CAL Server A<br/>LA-CAL"]
+    SA <-->|"Cyclone DDS<br/>CalEnvelope"| SB["CAL Server B<br/>LA-CAL"]
+    SB <-->|"WebSocket owp<br/>OMS JSON"| B["node_b<br/>DMS mock · ms_dms"]
 ```
-node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cyclone DDS ══ CAL Server B ◄──WS── node_b (DMS mock, "ms_dms")
-```
+
+## What is the CAL? (for newcomers)
+**OMS** (Open Mission Systems) is a government-owned open architecture standard for mission systems, and the **CAL** (Critical Abstraction Layer) is its standard API through which programs exchange messages. A-GRA requires the CAL between onboard software ([A-GRA ICD](https://gitlab.com/open-arsenal/a-gra/standard/-/blob/main/Documentation/ASK_6.0a_ICD.pdf) 3.3, 11).
+
+| Term | Meaning |
+|---|---|
+| CAL Client | An application that publishes and subscribes (an OMS service, for example), identified by its Service Identifier |
+| CAL Server | The CAL implementation. Maps the application's Client Topics to internal CAL Topics and sends over the ASB |
+| ASB | Abstract Service Bus: the platform's actual message transport (the standard does not fix the middleware) |
+| CAL API | The boundary between application and platform. Applications publish and subscribe the same way whatever the ASB is |
+
+![OMS CAL structure](docs/images/oms_cal.svg)
+
+*Redrawn from OMSC-SPC-013 RevB Figure 4.0-1 (CAL Client Stack) and Figure 4.7-1 (CAL and Client Topics). Above the CAL API boundary is the application, below it the platform's CAL implementation. Diagram labels are in Korean.*
+
+There are two CAL families ([OMSC-STD-001](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/02_OMSC-STD-001_RevM_OMS_Standard_DandD_v2_5.docx) 6.5):
+- **Language-Specific CAL:** C++ and Java libraries linked into the application ([OMSC-SPC-001](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/04_OMSC-SPC-001_RevL_CAL_Specification_DandD_v2_5.docx)).
+- **Language-Agnostic CAL (LA-CAL):** any language reaches a CAL Server over WebSocket and OMS JSON ([OMSC-SPC-013](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/20_OMSC-SPC-013_RevB_LanguageAgnostic_CAL_Specification_DandD_v2_5.docx)). This project implements it; see [Protocol and wire formats](docs/protocol_en.md#why-la-cal) for why.
+
+## The role of LA-CAL in this project
+This repository's `server/` plays the **CAL Server and ASB**, and the demo nodes and test tools connect as **CAL Clients**.
+
+![agra_lacal test structure](docs/images/lacal_test_structure.svg)
+
+| Role in the standard | This project |
+|---|---|
+| CAL Client | `nodes/node_a.py` (MA), `nodes/node_b.py` (DMS mock), `nodes/node_dms.py` (real over-the-air hop), test tools |
+| CAL Server | `server/`: OWP handling, OMS JSON ⇄ XML with A-GRA XSD validation, routing |
+| ASB | Cyclone DDS (`server/backend_dds.py`) linking servers with `lacal::CalEnvelope` |
+
+- **Test setups:** one server (local routing) and two servers (DDS link). The official la-cal-harness connects from outside to the one-server setup and checks the 14 CERTs; pytest starts the server inside the tests ([Conformance statement](docs/compliance_en.md), [Running and monitoring](docs/running_en.md)).
+- **Over-the-air hop between aircraft:** with `node_dms` instead of `node_b`, messages are shrunk to EXI and cross a DDS over-the-air hop ([DMS over-the-air](docs/dms_gateway_en.md)).
 
 ## Current status
 | Area | Status | Details |
