@@ -15,7 +15,7 @@ The project is managed with [uv](https://docs.astral.sh/uv/) so its packages nev
 The PowerShell scripts in `scripts/` build and verify the environment in one go. Python is pinned to **3.12.10**.
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # build: create .venv (uv.lock if uv is installed, else pip + requirements.txt) and the EXI codec
-powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 121 pytest tests + both demos (local, DDS)
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # test: 128 pytest tests + both demos (local, DDS)
 ```
 * The EXI codec is built from `third_party/exip-0.5.4`, downloaded from SourceForge if the folder is missing. `setup.ps1 -SkipExi` skips it when the gateway is not needed; the EXI and gateway tests are then skipped.
 * `setup.ps1 -Pip` uses pip only. It looks for Python 3.12.10 through the py launcher or PATH; pass `-Python <path to python.exe>` otherwise.

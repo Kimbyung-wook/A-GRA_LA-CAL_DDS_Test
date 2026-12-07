@@ -6,12 +6,21 @@ An implementation of ICD 8.2.5 (DMS <-> DMS). Run `nodes/node_dms.py` instead of
 ```
 uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address>]... [--transport udp|tcp]
 ```
+* EXI received over the air is decoded in a separate process (see "Isolated receive decoding"). Set its memory limit with `--decoder-memory-mib` (default 1024), or decode in-process with `--in-process-decode`.
 
 ## Gateway (`dms/gateway.py`)
 * On the CAL side it handles `MA_TxDataPayloadCommand` and `MA_MessagingSubscriptionSettingCommand` and publishes `MA_RxDataPayload`, command status and `MA_MessagingSubscriptionStatus` at 1 Hz.
 * Over the air it writes `MA_DataPayloadWrapper` (CDR, EXI payload) on the message-name topics and on `id_<SystemID>` topics (RELIABLE), with the SystemID as UserData on participants, writers and readers.
 * On receive it removes duplicates between the topic and SpecificDestination paths and drops expired messages, name mismatches and XSD violations.
 * Limits: DDS-Security (mTLS) is not applied because the cyclonedds package in use ships no security plugins. Subscription filters (UCI Query), `CommandState` UPDATE/CANCEL and `MA_DataDisseminationPlanMT` are not implemented; such requests get REJECTED. Message-name topic delivery is confirmed only up to DDS retransmission, so it is reported as `SUCCESS_NO_EXPECTED_ACK`.
+
+## Isolated receive decoding (`dms/exi_worker.py`)
+* exip trusts its input, so untrusted data received over the air is decoded in a separate worker process (`IsolatedExiDecoder`), not in the gateway process. Encoding stays in-process because it only handles our own messages that already passed XSD validation.
+* **Crashes and hangs:** if the worker dies or does not answer (5 s by default), only that message is dropped with an `ExiError`, and the next call starts a fresh worker. The gateway keeps running.
+* **Memory cap:** the worker's memory is limited to 1 GiB by default with a Windows Job Object (`RLIMIT_AS` on Linux). A runaway allocation fails inside the worker instead of spreading to the whole PC.
+* **Recycling:** the worker is restarted every 10,000 decodes, so slow leaks cannot accumulate.
+* `IsolatedExiDecoder.stats` (decoded, rejected, crashes, timeouts, restarts, recycled) shows its state. A worker takes about 2 s to start because it builds the grammars.
+* Tests: `tests/test_dms_exi_worker.py` (crash, hang, memory cap, recycling, identical results, corrupted input); the gateway tests use this path too.
 
 ## IDL (`idl/MA_DataPayloadWrapper.idl`)
 * OMG IDL 4.2 with XTypes annotations. The ICD names only the type and `EncodedPayload`; the other members follow the XSD mapping `MA_TxDataPayloadCommandMT` -> `MA_RxDataPayloadMT` (table in the file header).
@@ -90,6 +99,7 @@ The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather th
 |---|---|
 | `exip error 6`, memory surge during tests, the PC slows down | Whether the DLL includes the length bound (rebuild with `uv run python tools/build_exi.py`), and whether corrupted input arrives |
 | `grammar generation failed` | Regenerate the schema EXI files (`tools/build_exi.py`). If the schema changed, look for a new facet exip cannot handle |
+| `EXI decoder process ended while decoding` or `timed out` in the log, crashes or timeouts rising in `IsolatedExiDecoder.stats` | exip crashed or hung inside the worker. The message was dropped and the worker restarts. Save the received data to reproduce it |
 | The gateway or test process exits suddenly without a message | A possible out-of-bounds access inside the DLL. Save the received data to reproduce it and rerun the corrupted-stream test with several seeds |
 | Decoding differs from another implementation | DTR settings (both ends must agree). Interoperability with other implementations has never been verified |
 | Odd results when used from several threads | Whether all calls go through the same `ExiCodec` (lock) rather than separate handles |
@@ -98,7 +108,7 @@ The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather th
 ### Remaining risks and operating rules
 * Expect no upstream fixes. When exip must change, add the change to `PATCHES` with a comment giving the reason.
 * After changing the decoder, run the corrupted-stream test (`test_corrupted_streams_do_not_break_the_codec` in `tests/test_dms_exi.py`, 3,000 cases with a fixed seed), then run more cases with other seeds while watching memory use. The fixed-seed test covers only part of the input space.
-* Data received over the air is decoded in the same process. Where untrusted input arrives for long periods, consider moving decoding into a separate process (not done yet).
+* Since 2026-12-07 data received over the air is decoded in a separate, memory-capped process ("Isolated receive decoding"). `--in-process-decode` turns this protection off.
 
 ## Limits
 * Interoperability with other EXI implementations and with the original IDL is not verified (neither could be obtained for comparison).

@@ -67,6 +67,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 | `idl/`, `dms/`, `tools/gen_idl.py` | DMS 무선 구간용 `MA_DataPayloadWrapper` IDL과 Cyclone Python 바인딩 |
 | `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | exip 기반 Schema-informed EXI 코덱(시험 단계) |
 | `dms/gateway.py`, `nodes/node_dms.py` | LA-CAL ⇄ DDS 무선 구간 DMS 게이트웨이(시험 단계) |
+| `dms/exi_worker.py` | 무선 수신 EXI를 메모리 상한이 있는 별도 프로세스에서 디코딩 |
 | `scripts/*.ps1` | 설치, 시험, 오프라인 패키지 준비([setup.md](setup.md)) |
 
 시퀀스 다이어그램: [sequence_dms.png](sequence_dms.png) (원본 [sequence_dms.drawio](sequence_dms.drawio), `tools/gen_sequence_drawio.py`로 생성)

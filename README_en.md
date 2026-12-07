@@ -25,7 +25,7 @@ node_a (MA, "ma_core") ──WS "owp" + OMS JSON──► CAL Server A ══ Cy
 With [uv](https://docs.astral.sh/uv/) these commands go from setup to demo; uv fetches Python 3.12.10 itself.
 ```
 uv sync                                      # create .venv (versions pinned in uv.lock)
-uv run pytest                                # 121 automated tests
+uv run pytest                                # 128 automated tests
 uv run python tools/run_demo.py              # one-server demo
 uv run python tools/run_demo.py --dds        # two servers linked by DDS
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)

@@ -9,6 +9,7 @@ from lxml import etree
 from client.lacal_client import LaCalClient
 from dms import MA_DataPayloadWrapper, system_id_topic
 from dms.exi import DEFAULT_LIB, DEFAULT_SCHEMAS, ExiCodec
+from dms.exi_worker import IsolatedExiDecoder
 from dms.gateway import DmsGateway, discovery_config, from_wire_time, to_wire_time
 from server.omsjson import OmsJsonCodec
 from tests.helpers import start_server
@@ -49,8 +50,17 @@ def exi():
         yield codec
 
 
+@pytest.fixture(scope="module")
+def rx_decoder():
+    """Over-the-air payloads decode in a separate, memory-capped process, as in nodes/node_dms.py."""
+    if not built:
+        pytest.skip("run: uv run python tools/build_exi.py")
+    with IsolatedExiDecoder() as decoder:
+        yield decoder
+
+
 @pytest.fixture
-async def systems(agra_codec, exi):
+async def systems(agra_codec, exi, rx_decoder):
     """Two CAL Servers with no link between them, so only the gateways' DDS path can carry messages."""
     domain = random.randint(201, 230)
     a_srv = await start_server(agra_codec, server_id="a")
@@ -61,8 +71,8 @@ async def systems(agra_codec, exi):
     dms_b = LaCalClient(f"ws://127.0.0.1:{b_srv.port}", "svc_b")
     for client in (ma_a, ma_b, dms_a, dms_b):
         await client.connect()
-    gw_a = DmsGateway(dms_a, agra_codec, exi, TOPIC, domain=domain, system_uuid=SYSTEM_A)
-    gw_b = DmsGateway(dms_b, agra_codec, exi, TOPIC, domain=domain, system_uuid=SYSTEM_B)
+    gw_a = DmsGateway(dms_a, agra_codec, exi, TOPIC, domain=domain, system_uuid=SYSTEM_A, rx_decoder=rx_decoder)
+    gw_b = DmsGateway(dms_b, agra_codec, exi, TOPIC, domain=domain, system_uuid=SYSTEM_B, rx_decoder=rx_decoder)
     await gw_a.start()
     await gw_b.start()
     yield ma_a, ma_b, gw_a, gw_b

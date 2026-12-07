@@ -15,7 +15,7 @@
 `scripts/`의 PowerShell 스크립트로 환경 구성부터 검증까지 한 번에 합니다. Python은 **3.12.10**으로 고정되어 있습니다.
 ```
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1      # 빌드: .venv 생성 (uv가 있으면 uv.lock, 없으면 pip + requirements.txt) + EXI 코덱 빌드
-powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 시험: pytest 121개 + 데모 2종(로컬, DDS)
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1       # 시험: pytest 128개 + 데모 2종(로컬, DDS)
 ```
 * EXI 코덱은 `third_party/exip-0.5.4`로 빌드하며, 폴더가 없으면 SourceForge에서 받습니다. 게이트웨이가 필요 없으면 `setup.ps1 -SkipExi`로 건너뜁니다. 이때 EXI·게이트웨이 시험은 skip됩니다.
 * uv 없이 pip로만 구성하려면 `setup.ps1 -Pip`. Python 3.12.10을 py 런처나 PATH에서 찾고, 없으면 `-Python <python.exe 경로>`로 지정합니다.

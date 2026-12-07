@@ -6,12 +6,21 @@ ICD §8.2.5(DMS ⇄ DMS)에 맞춘 구현입니다. `nodes/node_b.py`(모의 DMS
 ```
 uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <주소>]... [--transport udp|tcp]
 ```
+* 무선으로 받은 EXI는 별도 디코딩 프로세스에서 풉니다(아래 "수신 디코딩 분리"). 메모리 상한은 `--decoder-memory-mib`(기본 1024), 같은 프로세스에서 풀려면 `--in-process-decode`.
 
 ## 게이트웨이 (`dms/gateway.py`)
 * CAL 쪽에서 `MA_TxDataPayloadCommand`, `MA_MessagingSubscriptionSettingCommand`를 처리하고 `MA_RxDataPayload`, 명령 상태, 1 Hz `MA_MessagingSubscriptionStatus`를 발행합니다.
 * 무선 쪽은 메시지 이름 토픽과 `id_<SystemID>` 토픽(RELIABLE)에 `MA_DataPayloadWrapper`(CDR, EXI 페이로드)를 쓰고, Participant·Writer·Reader의 UserData에 SystemID를 넣습니다.
 * 수신 시 토픽 경로와 SpecificDestination 경로의 중복을 제거하고, 만료·이름 불일치·XSD 위반 메시지는 버립니다.
 * 제약: DDS-Security(mTLS)는 사용 중인 cyclonedds 패키지에 보안 플러그인이 없어 미적용입니다. 구독 필터(UCI Query), `CommandState` UPDATE/CANCEL, `MA_DataDisseminationPlanMT`는 미구현이며 요청하면 REJECTED로 응답합니다. 메시지 이름 토픽 전송은 DDS 재전송까지만 확인하므로 `SUCCESS_NO_EXPECTED_ACK`로 보고합니다.
+
+## 수신 디코딩 분리 (`dms/exi_worker.py`)
+* exip는 입력을 믿는 구조라, 무선으로 받은 신뢰할 수 없는 데이터는 게이트웨이 프로세스가 아니라 별도 작업 프로세스(`IsolatedExiDecoder`)에서 디코딩합니다. 인코딩은 이미 XSD 검증을 거친 우리 쪽 메시지만 다루므로 같은 프로세스에서 합니다.
+* **충돌·멈춤:** 작업 프로세스가 죽거나 응답이 없으면(기본 5초) 그 메시지만 `ExiError`로 버리고, 다음 호출에서 새 작업 프로세스를 띄웁니다. 게이트웨이는 계속 동작합니다.
+* **메모리 상한:** 작업 프로세스의 메모리를 Windows Job Object(리눅스는 `RLIMIT_AS`)로 기본 1 GiB로 제한합니다. 지나친 할당은 작업 프로세스 안에서만 실패하고 PC 전체로 번지지 않습니다.
+* **주기적 교체:** 1만 건마다 작업 프로세스를 새로 띄워 느린 누수도 쌓이지 않게 합니다.
+* 상태는 `IsolatedExiDecoder.stats`(decoded, rejected, crashes, timeouts, restarts, recycled)로 봅니다. 작업 프로세스는 시작할 때 문법을 만드느라 약 2초가 걸립니다.
+* 시험: `tests/test_dms_exi_worker.py`(충돌, 멈춤, 메모리 상한, 교체, 결과 일치, 깨진 입력), 게이트웨이 시험도 이 경로를 씁니다.
 
 ## IDL (`idl/MA_DataPayloadWrapper.idl`)
 * OMG IDL 4.2 + XTypes 주석. ICD에는 이름과 `EncodedPayload`만 나오므로 나머지 필드는 XSD의 `MA_TxDataPayloadCommandMT` → `MA_RxDataPayloadMT` 대응에서 정했습니다(파일 머리말 표).
@@ -90,6 +99,7 @@ DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 �
 |---|---|
 | `exip error 6`, 시험 중 메모리 급증, PC가 버벅임 | 길이 상한 패치가 들어간 DLL인지 확인(`uv run python tools/build_exi.py`로 재빌드). 깨진 입력이 들어오는지 확인 |
 | `grammar generation failed` | 스키마 EXI 파일 재생성(`tools/build_exi.py`). 스키마가 바뀌었다면 exip가 처리하지 못하는 새 제약이 있는지 확인 |
+| 로그에 `EXI decoder process ended while decoding` 또는 `timed out`, `IsolatedExiDecoder.stats`의 crashes·timeouts 증가 | 작업 프로세스 안에서 exip가 죽거나 멈춘 것. 해당 메시지는 버려지고 작업 프로세스는 다시 뜸. 받은 데이터를 저장해 재현 |
 | 게이트웨이나 시험 프로세스가 메시지 없이 갑자기 종료 | DLL 안의 범위 밖 접근 가능성. 받은 데이터를 저장해 재현하고, 깨진 데이터 시험을 여러 시드로 다시 실행 |
 | 다른 구현과 디코딩 결과가 다름 | DTR 설정(양단 합의 필요). 다른 구현과의 상호운용은 확인한 적 없음 |
 | 여러 스레드에서 쓸 때 결과가 이상함 | 같은 `ExiCodec`을 거치는지(lock), 핸들을 따로 만들지 않았는지 |
@@ -98,7 +108,7 @@ DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 �
 ### 남은 위험과 운영 규칙
 * 업스트림 수정은 기대할 수 없습니다. exip를 바꿀 일이 생기면 `PATCHES`에 이유를 주석으로 남기고 추가합니다.
 * 디코더를 고치면 깨진 데이터 시험(`tests/test_dms_exi.py`의 `test_corrupted_streams_do_not_break_the_codec`, 고정 시드 3천 건)을 돌리고, 시드를 바꿔 더 많이 돌리면서 메모리 사용량도 함께 봅니다. 고정 시드 시험은 일부 입력만 확인합니다.
-* 무선 구간에서 받은 데이터를 같은 프로세스에서 디코딩합니다. 신뢰할 수 없는 입력을 오래 받는 환경이면 디코딩을 별도 프로세스로 떼어 내는 것을 검토합니다(아직 하지 않음).
+* 무선 구간에서 받은 데이터는 2026-12-07부터 메모리 상한이 있는 별도 프로세스에서 디코딩합니다("수신 디코딩 분리"). `--in-process-decode`로 끄면 이 보호가 없어집니다.
 
 ## 제약
 * 다른 EXI 구현 및 원본 IDL과의 상호운용은 확인하지 못했습니다(대조할 구현과 원본을 구하지 못함).

@@ -87,8 +87,12 @@ class Subscription:
 
 class DmsGateway:
     def __init__(self, client: LaCalClient, codec: OmsJsonCodec, exi: ExiCodec, cal_topic: str,
-                 domain: int = 0, system_uuid: str | None = None, dds_config: str | None = None):
+                 domain: int = 0, system_uuid: str | None = None, dds_config: str | None = None,
+                 rx_decoder=None):
         self.client, self.codec, self.exi, self.cal_topic = client, codec, exi, cal_topic
+        # Decodes over-the-air payloads. Pass a dms.exi_worker.IsolatedExiDecoder to keep untrusted input
+        # out of this process; the default decodes in-process with ``exi``.
+        self.rx_decoder = rx_decoder or exi
         self.domain = domain
         self.system_uuid = system_uuid or client.system_uuid
         self.system_bytes = uuid.UUID(self.system_uuid).bytes
@@ -354,7 +358,7 @@ class DmsGateway:
                 raise ValueError("message expired")
             payload = bytes(sample.encoded_payload)
             if sample.encoding == PayloadEncoding.EXI:
-                xml = self.exi.decode(payload)
+                xml = await asyncio.to_thread(self.rx_decoder.decode, payload)
             elif sample.encoding == PayloadEncoding.NONE:
                 xml = payload
             else:
