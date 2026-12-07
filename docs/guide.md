@@ -3,7 +3,7 @@
 > English: [guide_en.md](guide_en.md)
 
 처음 이 저장소를 여는 사람이 "무엇이 왜 이렇게 되어 있고, 어디부터 보고, 무엇을 고치면 되는지"를 빠르게 잡도록 정리한 문서입니다.
-설치·실행 명령은 [README.md](../README.md)에 있으므로 여기서는 반복하지 않고 흐름과 판단 근거를 중심으로 설명합니다.
+설치는 [setup.md](setup.md), 실행은 [running.md](running.md), 전송 형식은 [protocol.md](protocol.md)에 있으므로 여기서는 반복하지 않고 흐름과 판단 근거를 중심으로 설명합니다.
 
 ## 1. 한 문단 요약
 A-GRA 6.0a XSD로 정의된 메시지를 Python 노드 두 개가 주고받는지 확인하는 프로젝트입니다.
@@ -40,13 +40,34 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 괄호 안 이름은 트레이스 이벤트 종류이며 `/monitor`에서 이 순서대로 보입니다.
 
 ## 4. 처음 볼 때 읽는 순서
-1. [README.md](../README.md): 전체 그림, 실행 명령, 전송 형태 표
+1. [README.md](../README.md): 전체 그림과 현재 상태, [protocol.md](protocol.md): 전송 형태 표
 2. `config/server_a_dds.yaml`: 서비스(UUID), 허용 토픽, 백엔드 설정이 어떻게 생겼는지
 3. `nodes/node_a.py`, `nodes/node_b.py`: 시나리오(설정 명령 → Status → 페이로드 송신 → Status, 1 Hz 구독 상태, RxDataPayload 반사)
 4. `client/lacal_client.py` → `server/session.py` → `server/router.py`: 위 3장의 흐름 그대로
 5. `server/omsjson.py`: OMS JSON ⇄ XML 규칙(배열, `$type`, UUID, 특수 실수, 멤버 순서 재정렬)
 6. [graph_api.md](graph_api.md), [trace_api.md](trace_api.md): 관리 API 계약
 7. `tests/test_session_certs.py`: LA-CAL CERT LACAL-000001~014가 어떻게 확인되는지. 공식 시험 도구 결과와 추적표는 [compliance.md](compliance.md)
+
+### 저장소 구성
+| 경로 | 역할 |
+|---|---|
+| `server/omsjson.py` | OMS JSON ⇄ XML 코덱과 XSD 검증. 스키마의 전역 요소 860개 전체로 검증을 마쳤습니다 |
+| `server/owp_codec.py`, `session.py` | OWP 파싱과 연결별 상태 머신(`AWAIT_INIT → READY → CLOSED`) |
+| `server/router.py` | 메시지 분배(fan-out), Subscription Group(그룹+토픽당 한 멤버에게만 전달), 탭 |
+| `server/graph.py`, `app.py` | pub/sub 그래프와 관리 API. JSON 형식은 [graph_api.md](graph_api.md)에 정의했습니다 |
+| `server/backend_dds.py` | Cyclone DDS 백엔드. `lacal/graph` 토픽(TRANSIENT_LOCAL, 서버별 key)으로 그래프를 동기화합니다 |
+| `server/config.py`, `config/*.yaml` | Network Configuration: 서비스, UUID, 허용 토픽, 토픽별 메시지, 백엔드 |
+| `config/la_cal_harness.yaml` | 공식 LA-CAL 시험 도구 설정([compliance.md](compliance.md)) |
+| `client/lacal_client.py` | asyncio 기반 CAL Client |
+| `tools/json_skeleton.py` | 임의 메시지의 최소 유효 OMS JSON 생성기(`--check`로 검증) |
+| `server/trace.py`, `server/monitor.html` | 트레이스 이벤트(`/trace`, `/trace/events`)와 실시간 모니터 페이지(`/monitor`) |
+| `tools/lacal_cli.py` | `graph`, `service list`, `topic list/info/hz/echo`, `events`, `trace`, `pub` |
+| `tests/test_session_certs.py` | CERT LACAL-000001~014의 동작마다 테스트 하나씩 |
+| `docs/compliance.md`, `docs/compliance/` | LA-CAL 적합성 확인서(CERT 추적표)와 공식 시험 도구 결과 증빙 |
+| `idl/`, `dms/`, `tools/gen_idl.py` | DMS 무선 구간용 `MA_DataPayloadWrapper` IDL과 Cyclone Python 바인딩 |
+| `dms/exi.py`, `native/exi/`, `tools/build_exi.py` | exip 기반 Schema-informed EXI 코덱(시험 단계) |
+| `dms/gateway.py`, `nodes/node_dms.py` | LA-CAL ⇄ DDS 무선 구간 DMS 게이트웨이(시험 단계) |
+| `scripts/*.ps1` | 설치, 시험, 오프라인 패키지 준비([setup.md](setup.md)) |
 
 시퀀스 다이어그램: [sequence_dms.png](sequence_dms.png) (원본 [sequence_dms.drawio](sequence_dms.drawio), `tools/gen_sequence_drawio.py`로 생성)
 
@@ -69,7 +90,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 - 메시지 내용 엿보기: `uv run python tools/lacal_cli.py topic echo --topic ms.dms`
 
 ### 스키마 갱신 / 다른 PC 이관
-README의 "스키마", "다른 PC로 이관" 절을 따릅니다. 이관은 `scripts/setup.ps1` → `scripts/test.ps1` 두 단계이고,
+[setup.md](setup.md)의 "스키마", "다른 PC로 이관" 절을 따릅니다. 이관은 `scripts/setup.ps1` → `scripts/test.ps1` 두 단계이고,
 인터넷이 없으면 `scripts/download_wheels.ps1`로 받은 `wheels\`를 함께 옮깁니다.
 
 ## 6. 겪었던 문제와 교훈
@@ -95,3 +116,5 @@ README의 "스키마", "다른 PC로 이관" 절을 따릅니다. 이관은 `scr
 - rqt_graph 스타일 그래프 웹 UI(데이터 계약은 [graph_api.md](graph_api.md)로 고정됨)
 - MMS 전체 목록 확장(SysML 모델이 저장소에 없어 ICD 시퀀스 표에서 골라 추가)
 - 성능이 필요하면 Rust/C++ 재구현 검토
+
+보류(사용자 결정, 2026-11-08/09): HLA/RTI 연동, 서버 간 연동 설계. 당장 할 일이 아니어서 미뤘습니다.
