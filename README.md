@@ -26,7 +26,7 @@ flowchart LR
 
 ![OMS CAL 구조](docs/images/oms_cal.svg)
 
-*OMSC-SPC-013 RevB 그림 4.0-1(CAL Client Stack)과 4.7-1(CAL and Client Topics)을 다시 그린 것입니다. 점선 경계 위가 응용, 아래가 플랫폼의 CAL 구현입니다.*
+*OMSC-SPC-013 RevB 그림 4.0-1(CAL Client Stack)과 4.7-1(CAL and Client Topics)을 다시 그린 것입니다. 왼쪽 열은 응용(CAL Client), 오른쪽 열은 플랫폼의 CAL 구현(CAL Server)과 ASB이며, 둘 사이의 화살표가 CAL API입니다.*
 
 CAL은 두 계열이 있습니다([OMSC-STD-001](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/02_OMSC-STD-001_RevM_OMS_Standard_DandD_v2_5.docx) §6.5).
 - **Language-Specific CAL:** C++, Java 라이브러리를 응용에 직접 연결합니다([OMSC-SPC-001](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/04_OMSC-SPC-001_RevL_CAL_Specification_DandD_v2_5.docx)).

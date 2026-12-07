@@ -26,7 +26,7 @@ flowchart LR
 
 ![OMS CAL structure](docs/images/oms_cal.svg)
 
-*Redrawn from OMSC-SPC-013 RevB Figure 4.0-1 (CAL Client Stack) and Figure 4.7-1 (CAL and Client Topics). Above the CAL API boundary is the application, below it the platform's CAL implementation. Diagram labels are in Korean.*
+*Redrawn from OMSC-SPC-013 RevB Figure 4.0-1 (CAL Client Stack) and Figure 4.7-1 (CAL and Client Topics). The left column is the application (CAL Client), the right column the platform's CAL implementation (CAL Server) and ASB; the arrows between them are the CAL API. Diagram labels are in Korean.*
 
 There are two CAL families ([OMSC-STD-001](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/02_OMSC-STD-001_RevM_OMS_Standard_DandD_v2_5.docx) 6.5):
 - **Language-Specific CAL:** C++ and Java libraries linked into the application ([OMSC-SPC-001](https://gitlab.com/open-arsenal/oms/standard/-/blob/main/docs_official/04_OMSC-SPC-001_RevL_CAL_Specification_DandD_v2_5.docx)).
