@@ -104,6 +104,7 @@ node_a ─(1)─► CAL Server A ─(2)(3)─► DDS ─(4)─► CAL Server B �
 | 모니터가 백로그에서 멈춤 | 이벤트마다 전체 다시 그림(O(n²)) → 애니메이션 프레임 단위 일괄 렌더 |
 | 내려받은 XSD가 기존과 diff | 줄바꿈(CRLF/LF) 차이 → 텍스트로 읽고 다시 써서 정규화 |
 | 공식 시험 도구에서 형식 위반에 `Internal-Error` 응답 | 제어 문자가 든 값을 lxml이 거부(`ValueError`) → `InvalidMessage`로 바꿔 `Invalid-Message` 응답(LACAL-000006) |
+| 자동 시험이 4번 중 1번 `exip error 6`으로 실패, 시험 중 PC가 느려짐 | exip가 깨진 입력의 길이를 그대로 할당하고 누수 → 남은 입력 크기로 길이 제한. exip의 특성과 증상별 점검은 [dms_gateway.md](dms_gateway.md#exip의-특성과-한계-문제가-생기면-먼저-볼-곳) |
 | 관리 WebSocket이 종료를 막음 | 큐 대기와 `wait_closed`를 경쟁시켜 연결이 끊기면 바로 빠져나오게 함 |
 
 주의: 서버가 서로 다른 호스트에 있으면 타임스탬프 비교에 시계 동기화(PTP 등)가 필요합니다. 같은 PC에서는 그대로 비교할 수 있습니다.

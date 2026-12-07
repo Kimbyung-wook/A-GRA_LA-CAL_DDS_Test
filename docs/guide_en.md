@@ -104,6 +104,7 @@ without internet, bring the `wheels\` folder made by `scripts/download_wheels.ps
 | Monitor froze on a backlog | Full re-render per event (O(n²)) → batched rendering per animation frame |
 | Downloaded XSD differed from the bundled one | CRLF/LF line endings → normalize by a text round-trip |
 | Official harness got `Internal-Error` for format violations | lxml rejects values with control characters (`ValueError`) → map to `InvalidMessage` so the reply is `Invalid-Message` (LACAL-000006) |
+| One test run in four failed with `exip error 6` and the PC slowed down during tests | exip allocated lengths from corrupted input and leaked them → lengths bounded by the remaining input. exip characteristics and troubleshooting are in [dms_gateway_en.md](dms_gateway_en.md#exip-characteristics-and-limits-look-here-first-when-something-goes-wrong) |
 | Admin WebSockets blocked shutdown | Race the queue wait against `wait_closed` so a closed connection exits at once |
 
 Note: comparing timestamps across hosts needs clock synchronization (PTP or similar). On one machine they compare directly.

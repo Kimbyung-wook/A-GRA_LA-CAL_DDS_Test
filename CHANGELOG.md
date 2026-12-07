@@ -17,4 +17,5 @@
 - [확인] 2026-12-07 la-cal-harness(`c28a612`) `standard`·`exhaustive` 72/72 통과, CERT 14/14(서버 `4f77382`, 서버 1대·PC 1대), 적합성 확인서 작성(`cb27e18`) — 문서 영향: docs/compliance.md, docs/VERIFY_LOG.md#기록 — 반영: ☑
 - [확인] 2026-11-08/09 사용자 결정: HLA 연동과 서버 간 연동 설계는 보류 — 문서 영향: docs/guide.md#7-남은-과제, README.md#지금-상태 — 반영: ☑
 - [확인] 2026-11-09 사용자 확인: 다른 EXI 구현과 원본 IDL은 구하지 못해 DMS 게이트웨이 상호운용은 미확인 — 문서 영향: docs/guide.md#7-남은-과제, docs/dms_gateway.md#제약 — 반영: ☑
+- [문서] 2026-12-07 exip 출처·특성·알려진 결함과 패치·증상별 점검·남은 위험 정리(사용자 요청) — 문서 영향: docs/dms_gateway.md#exip의-특성과-한계-문제가-생기면-먼저-볼-곳, docs/guide.md#6-겪었던-문제와-교훈 — 반영: ☑
 - [확인] 2026-12-07 EXI 간헐 실패 수정: 깨진 스트림의 거대 길이 할당이 누수돼 다음 `ExiCodec` 생성이 `exip error 6`으로 실패. 스트림 길이를 남은 입력 크기로 제한(`tools/build_exi.py` PATCHES), 퍼징 5만 건 오류 0, 전체 시험 13회 연속 121 통과 — 문서 영향: docs/dms_gateway.md#exi-코덱-dmsexipy-nativeexiagra_exic — 반영: ☑

@@ -31,6 +31,48 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address
   Truncation changes values (in the 860-message round trip 26 messages differ, only in latitude, longitude and azimuth). `ExiCodec(dtr=False)` turns the DTRs off but departs from Table 8-31.
 * The header carries no datatypeRepresentationMap, so both ends must use the same settings. Dictionary pre-population is not implemented because the ICD gives no format for it.
 
+## exip: characteristics and limits (look here first when something goes wrong)
+
+### Origin
+* **EXIP** (Embeddable EXI Processor in C) is an open C library written in 2010-2014 by Rumen Kyusakov at EISLAB, Luleå University of Technology (Sweden). It is distributed on [SourceForge](https://sourceforge.net/projects/exip/) under the BSD 3-Clause license.
+* Version 0.5.4, which we use, is the last release; **it has not been maintained since 2014.** We fix defects ourselves through `PATCHES` in `tools/build_exi.py`.
+* On 2026-11-08 Java (EXIficient) and C (exip) were compared as EXI implementations, and exip was chosen because Java is rarely used here. The lack of maintenance was a known risk at that time.
+
+### Characteristics
+* **No XML parser.** `dms/exi.py` turns XML into line-based events for `native/exi/agra_exi.c` and turns decoded events back into XML.
+* **Runs inside the Python process** as a DLL (ctypes). A memory error or crash in exip affects the whole gateway or test process.
+* **Trusts its input.** Table indices and lengths read from the stream are used unchecked. The paths found so far are patched, but unchecked paths may remain.
+* **No overlapping calls on one handle.** Stream processing modifies the shared schema tables, so `ExiCodec` serializes calls with a lock.
+* **No debug mode.** exip's debug mode prints errors and ends the process through `assert()`, so the build turns `EXIP_DEBUG` off.
+* **Cannot write a datatypeRepresentationMap** in the header, so both ends must agree on the DTR settings out of band.
+
+### Known defects and applied patches (`PATCHES` in `tools/build_exi.py`)
+| Defect | Symptom | Fix |
+|---|---|---|
+| Zeros in fractional seconds | Decoding turns `.102` into `.012` | Fixed |
+| `xs:whiteSpace` facets (29 in A-GRA 6.0a) | Grammar generation fails | Ignored (irrelevant to EXI grammars) |
+| Enumeration index advanced on every facet | Heap overrun | Advance only on enumerations |
+| No range check on table indices from the stream | Out-of-bounds reads | Rejected as errors |
+| String and binary lengths allocated unchecked and leaked on failure | Corrupted input allocated tens of GB and leaked, then `exip error 6` (memory allocation failure); the PC slowed down and other programs crashed during tests | Lengths above the remaining input rejected before allocation, buffer freed on failure (2026-12-07) |
+| String-table misses add to shared tables and restoring them is unreliable | Heap corruption under fuzzing | A miss in a strict schema-informed stream is rejected as invalid input |
+
+The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather than fix a defect.
+
+### Troubleshooting by symptom
+| Symptom | Check first |
+|---|---|
+| `exip error 6`, memory surge during tests, the PC slows down | Whether the DLL includes the length bound (rebuild with `uv run python tools/build_exi.py`), and whether corrupted input arrives |
+| `grammar generation failed` | Regenerate the schema EXI files (`tools/build_exi.py`). If the schema changed, look for a new facet exip cannot handle |
+| The gateway or test process exits suddenly without a message | A possible out-of-bounds access inside the DLL. Save the received data to reproduce it and rerun the corrupted-stream test with several seeds |
+| Decoding differs from another implementation | DTR settings (both ends must agree). Interoperability with other implementations has never been verified |
+| Odd results when used from several threads | Whether all calls go through the same `ExiCodec` (lock) rather than separate handles |
+| A fixed defect returns on another PC | `native/exi/build/` is not in git; check that the PC rebuilt it |
+
+### Remaining risks and operating rules
+* Expect no upstream fixes. When exip must change, add the change to `PATCHES` with a comment giving the reason.
+* After changing the decoder, run the corrupted-stream test (`test_corrupted_streams_do_not_break_the_codec` in `tests/test_dms_exi.py`, 3,000 cases with a fixed seed), then run more cases with other seeds while watching memory use. The fixed-seed test covers only part of the input space.
+* Data received over the air is decoded in the same process. Where untrusted input arrives for long periods, consider moving decoding into a separate process (not done yet).
+
 ## Limits
 * Interoperability with other EXI implementations and with the original IDL is not verified (neither could be obtained for comparison).
 * EXI has no integrity check, so a corrupted stream can still decode: validate the result against the XSD. Non-strict streams and QNames outside the schema are rejected.
