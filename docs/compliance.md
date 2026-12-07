@@ -34,22 +34,45 @@
 
 | CERT | 요구 사항 (요약) | 사양서 위치 | 구현 위치 | 자체 시험 | 공식 시험 | 결과 |
 |---|---|---|---|---|---|---|
-| LACAL-000001 | Protocols 표의 프로토콜을 하나 이상 구현 | Protocols (Table 5.0-1) | `server/app.py` WebSocket 서버 | 모든 연결 시험(`tests/helpers.py` `Raw.open`) | 1 | 충족 |
-| LACAL-000002 | WebSocket 서버 측 요구 사항(RFC 6455) 구현 | WebSocket Protocol | `server/app.py` (websockets 라이브러리) | 모든 연결 시험 | 3 | 충족 |
-| LACAL-000003 | 서버 핸드셰이크에 `Sec-WebSocket-Protocol`을 Subprotocols 표의 값으로 설정 | WebSocket Protocol | `server/app.py` `OWP_SUBPROTOCOL = "owp"` | `test_lacal_000003_subprotocol_selected` | 1 | 충족 |
-| LACAL-000004 | 하위 프로토콜 헤더가 없거나 맞지 않으면 HTTP 400 | WebSocket Protocol | `server/app.py` (`subprotocols=[owp]`) | `test_lacal_000004_missing_or_unknown_subprotocol_is_400` (2건) | 2 | 충족 |
-| LACAL-000005 | Subprotocols 표의 하위 프로토콜을 하나 이상 구현 | WebSocket Protocol | OWP `1.0` | 모든 연결 시험 | 1 | 충족 |
-| LACAL-000006 | OWP 명령의 CAL 메시지가 OWP CAL Message Formats 표의 형식을 따르도록 강제 | OMS WebSocket Protocol (Table 5.1-2) | `server/owp_codec.py`, `server/omsjson.py` (OMS JSON ⇄ XML, XSD 검증, XML에 쓸 수 없는 문자 거부) | `test_omsjson.py` 구조·스키마 오류 시험, `test_lacal_000008_009_010_014_errors`의 `Invalid-Message` 사례 | 7 | 충족 |
-| LACAL-000007 | INIT 명령 구현 | The INIT Operation | `server/session.py` `Session._init` | `test_lacal_000007_*` (9건) | 9 | 충족 |
-| LACAL-000008 | PUB 명령 구현 | The PUB Operation | `Session._pub`, 주제별 메시지 묶음 `ServerConfig.message_allowed` | `test_lacal_000008_*` (4종) | 5 | 충족 |
-| LACAL-000009 | SUB 명령 구현 | The SUB Operation | `Session._sub`, `server/router.py` | `test_lacal_000008_009_*`, `test_lacal_000009_duplicate_subscription_id`, `test_subscription_group_delivers_once` | 9 | 충족 |
-| LACAL-000010 | UNSUB 명령 구현 | The UNSUB Operation | `Session._unsub` | `test_lacal_000010_unsub_stops_delivery` | 5 | 충족 |
-| LACAL-000011 | INFO 명령 구현 | The INFO Operation | `Session._init` (`owp_codec.fmt_info`) | `test_lacal_000007_011_init_and_info` | 5 | 충족 |
-| LACAL-000012 | MSG 명령 구현 | The MSG Operation | `Session.deliver`, `owp_codec.fmt_msg` | `test_lacal_000008_009_012_pub_sub_msg` | 4 | 충족 |
-| LACAL-000013 | +OK 명령 구현 | The +OK Operation | `Session.handle` (verbose 연결에서만 전송) | `test_lacal_000007_non_verbose_has_no_ok` 외 다수 | 8 | 충족 |
-| LACAL-000014 | -ERR 명령 구현 | The -ERR Operation | `Session.handle`, `owp_codec` 오류 코드 | `test_lacal_000008_009_010_014_errors` (10건), `test_lacal_000014_err_on_non_verbose` | 9 | 충족 |
+| LACAL-000001 | Protocols 표의 프로토콜을 하나 이상 구현 | Protocols (Table 5.0-1) | `server/app.py` WebSocket 서버 | 모든 연결 시험(`tests/helpers.py` `Raw.open`) | 1 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/helpers.py#L40)) |
+| LACAL-000002 | WebSocket 서버 측 요구 사항(RFC 6455) 구현 | WebSocket Protocol | `server/app.py` (websockets 라이브러리) | 모든 연결 시험 | 3 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/helpers.py#L40)) |
+| LACAL-000003 | 서버 핸드셰이크에 `Sec-WebSocket-Protocol`을 Subprotocols 표의 값으로 설정 | WebSocket Protocol | `server/app.py` `OWP_SUBPROTOCOL = "owp"` | `test_lacal_000003_subprotocol_selected` | 1 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L25)) |
+| LACAL-000004 | 하위 프로토콜 헤더가 없거나 맞지 않으면 HTTP 400 | WebSocket Protocol | `server/app.py` (`subprotocols=[owp]`) | `test_lacal_000004_missing_or_unknown_subprotocol_is_400` (2건) | 2 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L32)) |
+| LACAL-000005 | Subprotocols 표의 하위 프로토콜을 하나 이상 구현 | WebSocket Protocol | OWP `1.0` | 모든 연결 시험 | 1 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/helpers.py#L40)) |
+| LACAL-000006 | OWP 명령의 CAL 메시지가 OWP CAL Message Formats 표의 형식을 따르도록 강제 | OMS WebSocket Protocol (Table 5.1-2) | `server/owp_codec.py`, `server/omsjson.py` (OMS JSON ⇄ XML, XSD 검증, XML에 쓸 수 없는 문자 거부) | `test_omsjson.py` 구조·스키마 오류 시험, `test_lacal_000008_009_010_014_errors`의 `Invalid-Message` 사례 | 7 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_omsjson.py#L72)) |
+| LACAL-000007 | INIT 명령 구현 | The INIT Operation | `server/session.py` `Session._init` | `test_lacal_000007_*` (9건) | 9 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L39)) |
+| LACAL-000008 | PUB 명령 구현 | The PUB Operation | `Session._pub`, 주제별 메시지 묶음 `ServerConfig.message_allowed` | `test_lacal_000008_*` (4종) | 5 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L97)) |
+| LACAL-000009 | SUB 명령 구현 | The SUB Operation | `Session._sub`, `server/router.py` | `test_lacal_000008_009_*`, `test_lacal_000009_duplicate_subscription_id`, `test_subscription_group_delivers_once` | 9 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L169)) |
+| LACAL-000010 | UNSUB 명령 구현 | The UNSUB Operation | `Session._unsub` | `test_lacal_000010_unsub_stops_delivery` | 5 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L188)) |
+| LACAL-000011 | INFO 명령 구현 | The INFO Operation | `Session._init` (`owp_codec.fmt_info`) | `test_lacal_000007_011_init_and_info` | 5 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L39)) |
+| LACAL-000012 | MSG 명령 구현 | The MSG Operation | `Session.deliver`, `owp_codec.fmt_msg` | `test_lacal_000008_009_012_pub_sub_msg` | 4 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L97)) |
+| LACAL-000013 | +OK 명령 구현 | The +OK Operation | `Session.handle` (verbose 연결에서만 전송) | `test_lacal_000007_non_verbose_has_no_ok` 외 다수 | 8 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L49)) |
+| LACAL-000014 | -ERR 명령 구현 | The -ERR Operation | `Session.handle`, `owp_codec` 오류 코드 | `test_lacal_000008_009_010_014_errors` (10건), `test_lacal_000014_err_on_non_verbose` | 9 | 충족([la-cal-harness](compliance/harness_exhaustive_report.md#cert-traceability-matrix), [pytest](../tests/test_session_certs.py#L135)) |
 
 공식 시험 72개 중 위 표에 세지 않은 5개는 CERT 표시가 없는 보조 시험이며 역시 모두 통과했습니다.
+
+### 확인 현황 (자동 생성)
+
+[확인 기록](VERIFY_LOG.md)에서 CERT × 확인 대상별 마지막 확인 날짜를 모은 표입니다. 손으로 고치지 않고 `verify_matrix.py --write`로 다시 만듭니다.
+
+<!-- gen:verify_matrix -->
+| CERT | la-cal-harness | pytest |
+|---|---|---|
+| LACAL-000001 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000002 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000003 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000004 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000005 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000006 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000007 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000008 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000009 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000010 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000011 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000012 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000013 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+| LACAL-000014 | ✅ 2026-12-07 | ✅ 2026-12-07 |
+<!-- /gen:verify_matrix -->
 
 ## 4. 해석과 설정에 따른 동작
 
