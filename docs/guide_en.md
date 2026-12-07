@@ -70,7 +70,7 @@ The names in parentheses are trace event kinds; `/monitor` shows them in this or
 | `dms/gateway.py`, `nodes/node_dms.py` | LA-CAL <-> DDS over-the-air DMS gateway (trial stage) |
 | `dms/exi_worker.py` | Decodes over-the-air EXI in a separate, memory-capped process |
 | `dms/exi_rcs.py` | EXI Restricted Character Sets from XSD patterns (used by the exip patches) |
-| `tools/exi_interop.py`, `tools/exificient/` | Four-direction interoperability check with Java EXIficient, reference character sets |
+| `tools/exi_interop.py`, `tools/exificient/`, `tools/rexi_bridge/` | Interoperability check between exip, EXIficient and rexi, reference character sets ([exi_survey_en.md](exi_survey_en.md)) |
 | `docs/images/*.svg` | Structure diagrams for the README and docs (made with archify; candidates in git-ignored `.archify/`). After export, `tools/svg_legend_box.py` moves the legend of `lacal_test_structure.svg` into a top-right box |
 | `scripts/*.ps1` | Setup, test and offline package preparation ([setup_en.md](setup_en.md)) |
 

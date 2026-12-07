@@ -17,6 +17,7 @@
 - [확인] 2026-12-07 la-cal-harness(`c28a612`) `standard`·`exhaustive` 72/72 통과, CERT 14/14(서버 `4f77382`, 서버 1대·PC 1대), 적합성 확인서 작성(`cb27e18`) — 문서 영향: docs/compliance.md, docs/VERIFY_LOG.md#기록 — 반영: ☑
 - [확인] 2026-11-08/09 사용자 결정: HLA 연동과 서버 간 연동 설계는 보류 — 문서 영향: docs/guide.md#7-남은-과제, README.md#지금-상태 — 반영: ☑
 - [확인] 2026-11-09 사용자 확인: 다른 EXI 구현과 원본 IDL은 구하지 못해 DMS 게이트웨이 상호운용은 미확인 — 문서 영향: docs/guide.md#7-남은-과제, docs/dms_gateway.md#제약 — 반영: ☑
+- [확인] 2026-12-07 EXI 구현 조사(13종)와 선정 사유 문서화. rexi 0.3.1(Rust)을 두 번째 기준 구현으로 추가(`tools/rexi_bridge/`): exip·EXIficient·rexi 860종 9방향 모두 통과, 세 인코더 출력 바이트 일치 — 문서 영향: docs/exi_survey.md, docs/dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy, README.md#지금-상태 — 반영: ☑
 - [문서] 2026-12-07 문서 작성 규칙 점검: 제목·머리말의 독자 안내 문구 제거, 줄글을 목록·표로 정리(README, guide, setup, running, protocol, dms_gateway, compliance, graph_api, trace_api; 국문·영문) — 문서 영향: README.md, docs/guide.md — 반영: ☑
 - [문서] 2026-12-07 README에 CAL 설명(용어 표, 표준 문서 링크)과 그림 추가: OMS CAL 구조(OMSC-SPC-013 그림 4.0-1, 4.7-1을 다시 그림), 본 프로젝트 LA-CAL의 시험 구조, 개요 Mermaid. DMS 문서에 무선 구간 구조 그림. 그림은 archify로 작성(`docs/images/*.svg`) — 문서 영향: README.md#cal이란, docs/dms_gateway.md — 반영: ☑
 - [기능] 2026-12-07 exip에 제한 문자 집합(Restricted Character Set) 구현(`dms/exi_rcs.py`, `agra_rcs_*`)과 스트림 끝 쓰레기 바이트 수정. EXIficient와 860종 C↔C·Java↔Java·C→Java·Java→C 모두 통과, 바이트 860/860 일치. 깨진 데이터 5만 건 오류 6 없음, 메모리 0.23 GiB 유지. 전체 시험 148개 3회 연속 통과 — 문서 영향: docs/dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy, README.md#지금-상태, docs/guide.md#7-남은-과제 — 반영: ☑

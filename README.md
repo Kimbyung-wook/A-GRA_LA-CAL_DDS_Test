@@ -64,7 +64,7 @@ flowchart LR
 | 실시간 모니터, pub/sub 그래프 | 동작 | [실행과 모니터링](docs/running.md) |
 | DMS 무선 구간(게이트웨이, IDL, EXI) | 시험 단계 | [DMS 무선 구간](docs/dms_gateway.md) |
 | HLA 연동, 서버 간 연동 설계 | **보류**(2026-11-08/09 결정) | [길잡이 7장](docs/guide.md#7-남은-과제) |
-| EXI 상호운용 | Java EXIficient와 860종 네 방향(C↔C, Java↔Java, C↔Java) 통과, 바이트까지 같음(`DTR` 끈 상태) | [DMS 무선 구간](docs/dms_gateway.md#다른-exi-구현과의-상호운용-시험-toolsexi_interoppy) |
+| EXI 상호운용 | exip(C), EXIficient(Java), rexi(Rust)가 860종 9방향 통과, 바이트까지 같음(`DTR` 끈 상태) | [EXI 구현 조사와 선정](docs/exi_survey.md) |
 | 미확인 | 원본 IDL과의 상호운용, DDS-Security, 여러 PC 사이 시험 | [길잡이 7장](docs/guide.md#7-남은-과제) |
 
 ## 5분 만에 실행하기
@@ -88,6 +88,7 @@ uv run python tools/run_demo.py --dds --live # 계속 실행하며 실시간 모
 | 구간별 전송 형식과 규격 해석을 알고 싶다 | [규격과 전송 형태](docs/protocol.md) |
 | 사양서를 지키는지 증빙이 필요하다 | [적합성 확인서](docs/compliance.md) |
 | 기체 사이 무선 구간(EXI, IDL)을 쓰고 싶다 | [DMS 무선 구간](docs/dms_gateway.md) |
+| EXI 구현을 왜 이렇게 골랐는지 알고 싶다 | [EXI 구현 조사와 선정](docs/exi_survey.md) |
 | 관리 API를 쓰고 싶다 | [그래프 API](docs/graph_api.md), [트레이스 API](docs/trace_api.md) |
 
 ## 저장소 구성 (요약)

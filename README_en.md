@@ -64,7 +64,7 @@ flowchart LR
 | Live monitor, pub/sub graph | Working | [Running and monitoring](docs/running_en.md) |
 | DMS over-the-air hop (gateway, IDL, EXI) | Trial stage | [DMS over-the-air](docs/dms_gateway_en.md) |
 | HLA integration, server-to-server design | **On hold** (decided 2026-11-08/09) | [Guide section 7](docs/guide_en.md#7-open-items) |
-| EXI interoperability | All 860 messages pass with Java EXIficient in four directions (C <-> C, Java <-> Java, C <-> Java), byte-identical (DTRs off) | [DMS over-the-air](docs/dms_gateway_en.md#interoperability-check-with-another-exi-implementation-toolsexi_interoppy) |
+| EXI interoperability | exip (C), EXIficient (Java) and rexi (Rust) pass all 860 messages in nine directions, byte-identical (DTRs off) | [EXI implementation survey](docs/exi_survey_en.md) |
 | Not verified | Interoperability with the original IDL, DDS-Security, tests across several PCs | [Guide section 7](docs/guide_en.md#7-open-items) |
 
 ## Run it in five minutes
@@ -88,6 +88,7 @@ uv run python tools/run_demo.py --dds --live # keep running and open the live mo
 | know the wire format per hop and the spec interpretations | [Protocol and wire formats](docs/protocol_en.md) |
 | show evidence that the server follows the specification | [Conformance statement](docs/compliance_en.md) |
 | use the over-the-air hop between aircraft (EXI, IDL) | [DMS over-the-air](docs/dms_gateway_en.md) |
+| know why these EXI implementations were chosen | [EXI implementation survey](docs/exi_survey_en.md) |
 | use the admin API | [Graph API](docs/graph_api_en.md), [Trace API](docs/trace_api_en.md) |
 
 ## Repository layout (summary)

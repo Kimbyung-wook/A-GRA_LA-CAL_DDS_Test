@@ -120,7 +120,7 @@ DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 �
 * 무선 구간에서 받은 데이터는 2026-12-07부터 메모리 상한이 있는 별도 프로세스에서 디코딩합니다("수신 디코딩 분리"). `--in-process-decode`로 끄면 이 보호가 없어집니다.
 
 ## 다른 EXI 구현과의 상호운용 시험 (`tools/exi_interop.py`)
-* **현재 결과: A-GRA 메시지 860종이 C↔C, Java↔Java, C→Java, Java→C 네 방향 모두 통과하고, 두 인코더의 출력이 860종 모두 바이트까지 같음**(2026-12-07, `DTR` 끔).
+* **현재 결과: exip(C), EXIficient(Java), rexi(Rust)가 A-GRA 메시지 860종을 서로 9방향 모두 주고받고, 세 인코더의 출력이 860종 모두 바이트까지 같음**(2026-12-07, `DTR` 끔). 구현 조사와 선정 사유는 [EXI 구현 조사와 선정](exi_survey.md).
 * **경과:**
   * 처음 시험(2026-12-07)에서는 C→Java, Java→C 모두 0/860이었습니다.
   * 원인은 exip 0.5.4가 EXI 표준의 제한 문자 집합(Restricted Character Set)을 구현하지 않은 것입니다(`streamEncode.c`, `streamDecode.c`의 `TODO`). 표준은 `xs:pattern`으로 허용 문자가 정해진 문자열을 그 문자 집합 안의 번호로 인코딩하라고 정하지만, exip는 일반 문자열로 인코딩했습니다. A-GRA 스키마에는 `xs:pattern`이 173곳(서로 다른 패턴 156개) 있고, 모든 메시지 헤더의 `SchemaVersion`이 여기에 해당해 모든 메시지가 영향을 받았습니다.
@@ -131,18 +131,13 @@ DateTimeTable DTR 연결부도 같은 `PATCHES`로 넣지만, 이것은 결함 �
   * C 쪽은 `native/exi/agra_exi.c`의 `agra_rcs_*`가 맡고, `tools/build_exi.py`의 `PATCHES`가 exip에 연결 호출을 넣습니다. 제한 타입은 기반 타입의 집합을 물려받고, 자기 패턴이 있으면 그것을 쓰며, 패턴이 여러 개면 집합을 합칩니다(A-GRA에 3곳).
   * `ExiCodec(rcs=False)`는 예전 exip 방식(표준과 다름)을 재현합니다. 표준 방식으로 바뀌었으므로 이전 방식으로 만든 EXI 데이터와는 통하지 않습니다.
 * **자동 시험:**
-  * `tests/test_exi_interop.py`: JDK와 EXIficient가 있으면 860종 네 방향과 바이트 일치를 확인하고, 없으면 건너뜁니다.
+  * `tests/test_exi_interop.py`: 준비된 기준 구현(EXIficient, rexi)으로 860종 모든 방향과 바이트 일치를 확인하고, 둘 다 없으면 건너뜁니다.
   * `tests/test_exi_rcs.py`: Java 없이도 EXIficient가 만든 기준 파일(`tests/fixtures/exificient/`, 5종)과 바이트·내용이 같은지 확인합니다.
-* **다시 돌리기:** JDK와 EXIficient jar를 git 제외 폴더에 둔 뒤 실행합니다.
-  * JDK: Eclipse Temurin 25.0.5.1(LTS, 2026-12-07 기준 최신 LTS)을 `third_party/jdk/`에 압축 해제(공식 SHA-256 확인)
-  * jar: Maven Central에서 `exificient`, `exificient-core`, `exificient-grammars` 1.0.7, `xercesImpl` 2.12.2, `xml-apis` 1.4.01, `slf4j-api`·`slf4j-nop` 2.0.6, `xmlpull` 1.1.3.1을 `third_party/exificient-1.0.7/`에(공식 SHA-1 확인). EXIficient는 Siemens AG가 만든 MIT 라이선스 구현이며 Java 8 이상에서 동작합니다.
-  ```
-  uv run python tools/exi_interop.py [--dtr] [--limit N] [--keep]
-  ```
-  * Java 쪽은 `tools/exificient/ExiBridge.java`가 같은 문법용 XSD(`grammar_xsd`)와 같은 설정(Strict, 비트 단위, 헤더에 옵션, 쿠키 없음)으로 폴더 단위 인코딩·디코딩을 합니다.
+* **다시 돌리기:** `uv run python tools/exi_interop.py [--impls cjr]`. JDK, EXIficient, Rust, rexi 준비 방법은 [EXI 구현 조사와 선정 6장](exi_survey.md#6-다시-돌리기).
+  * 브리지: `tools/exificient/ExiBridge.java`(Java), `tools/rexi_bridge/`(Rust). 같은 문법용 XSD(`grammar_xsd`)와 같은 설정(Strict, 비트 단위, 헤더에 옵션, 쿠키 없음)으로 폴더 단위 처리
 * **원본 IDL:** A-GRA ICD에는 `MA_DataPayloadWrapper`라는 이름과 `EncodedPayload` 필드만 있고, IDL 파일은 Open Arsenal 저장소 25곳 어디에도 없습니다(2026-12-07 파일 이름 검색). 대조할 상대가 없어 여전히 확인할 수 없습니다.
 
 ## 제약
-* 다른 EXI 구현과의 호환은 EXIficient 하나와 `DTR`을 끈 상태로만 확인했습니다. DateTimeTable DTR은 ICD 고유 방식이라 EXIficient에 없습니다. 원본 IDL과의 상호운용은 대조할 원본이 없어 확인하지 못했습니다.
+* 다른 EXI 구현과의 호환은 EXIficient, rexi와 `DTR`을 끈 상태로만 확인했습니다. DateTimeTable DTR은 ICD 고유 방식이라 두 구현에 없습니다. 원본 IDL과의 상호운용은 대조할 원본이 없어 확인하지 못했습니다.
 * 문자열 값은 ASCII와 Latin-1(코드 포인트 255 이하)만 표준대로 다룹니다. exip의 문자열이 한 글자를 1바이트로 저장하기 때문이며, 그보다 큰 문자가 든 값은 다른 구현과 다르게 인코딩될 수 있습니다.
 * EXI에는 무결성 검사가 없어 손상된 스트림도 복호될 수 있으므로 복호 결과는 XSD로 검증해야 합니다. Strict가 아닌 스트림과 스키마에 없는 QName은 거부합니다.

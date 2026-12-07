@@ -1,0 +1,15 @@
+[package]
+name = "rexi_bridge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "rexi side of the EXI interoperability check (tools/exi_interop.py)"
+
+# rexi v0.3.1 is checked out (not in git) under third_party/rexi, see docs/exi_survey.md.
+[dependencies]
+rexi-core = { path = "../../third_party/rexi/crates/rexi-core", features = ["std"] }
+rexi-schema = { path = "../../third_party/rexi/crates/rexi-schema" }
+rexi-xml = { path = "../../third_party/rexi/crates/rexi-xml" }
+
+[profile.release]
+debug = false

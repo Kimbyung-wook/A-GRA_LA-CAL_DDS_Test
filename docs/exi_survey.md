@@ -1,0 +1,102 @@
+# EXI 구현 조사와 선정
+
+> English: [exi_survey_en.md](exi_survey_en.md) · [README](../README.md) · [DMS 무선 구간](dms_gateway.md)
+
+- **코덱:** exip 0.5.4(C) + 우리 패치(`tools/build_exi.py`의 `PATCHES`)
+- **기준 구현:** EXIficient 1.0.7(Java), rexi 0.3.1(Rust)
+- **결과:** 세 구현이 A-GRA 메시지 860종을 서로 9방향 모두 주고받고, 인코더 출력이 바이트까지 같음(2026-12-07, DTR 끔)
+
+## 1. 요구 조건
+
+| 항목 | 내용 | 근거 |
+|---|---|---|
+| EXI 설정 | Schema-informed, Strict, 비트 단위(압축 없음), 헤더에 옵션, 쿠키 없음 | A-GRA ICD 표 8-31 |
+| DTR | UUID, ScaledDecimal, DateTimeTable | A-GRA ICD 표 8-31 |
+| 언어 | C (Java는 쓰지 않는 방침) | 사용자 결정, 2026-11-08 |
+| 사용 형태 | Python 프로세스에서 공유 라이브러리로 호출 | `dms/exi.py` |
+| 라이선스 | 상업 사용 가능한 공개 라이선스 | 저장소 정책 |
+
+## 2. 조사한 구현 (2026-12-07)
+
+| 구현 | 언어 | 라이선스 | 최근 활동 | 스키마 기반·Strict | 비고 |
+|---|---|---|---|---|---|
+| exip (원본) | C | BSD-3 | 2014 중단 | 지원 | 사용 중. 제한 문자 집합 `TODO`, 끝 쓰레기 바이트 결함 → 우리가 패치 |
+| ekrich/exip (포크) | C | Apache-2.0 | 2026-10 | 지원 | 유지 중이나 위 두 결함 그대로 |
+| rwl/exip (포크) | C | 미표기 | 2026-11 | 지원 | 빌드 환경 갱신 위주, 위 두 결함 그대로 |
+| EXIficient | Java | MIT | 2025-01 | 지원 | 가장 성숙한 공개 구현 |
+| rexi | Rust + C API | BSD-3 | 2026-11 (v0.3.1) | 지원 | 제한 문자 집합 일부 지원, `datatypeRepresentationMap` 미지원 |
+| Nagasena (OpenEXI) | Java, C# | Apache-2.0 | 미확인 | 지원 | Fujitsu 연구소 개발 |
+| Efficient XML (AgileDelta) | Java, .NET, C/C++ | 상용 | 미확인 | 지원 | EXI 형식의 원형. 미 국방부 인증·배치는 업체 주장 |
+| erxi | Rust | 미표기 | 2026-02 | 지원 | DTR 매핑, 압축 지원 |
+| exi (arcriley) | Rust | Apache-2.0/MIT | 2026-11 (v0.0.1) | 지원 | 압축 포함 전체 기능 목표 |
+| free-exi-proc | C++ | Apache-2.0 | 2026-01 | 미확인 | 근거 자료 부족 |
+| go-exi | Go | MIT | 2026-07 | 일부 | 알파 |
+| cbExiGen / OpenV2G | C 코드 생성 | Apache-2.0 | 2026-10 | 스키마 전용 | 전기차 충전(ISO 15118)용 |
+| pyexi, pyexip | Python | 미표기 | 2012 무렵 | - | 중단 |
+
+## 3. 선정과 사유
+
+| 역할 | 선정 | 사유 |
+|---|---|---|
+| 운용 코덱 | exip 0.5.4 + 패치 | C, BSD-3, 스키마 기반·Strict 지원. 포크도 표준 호환 결함이 그대로라 패치한 원본이 앞섬 |
+| 기준 구현 1 | EXIficient 1.0.7 | 가장 성숙한 공개 구현. 다른 구현들이 기준으로 씀 |
+| 기준 구현 2 | rexi 0.3.1 | EXIficient와 독립된 구현(Rust). Strict 스키마 기반을 명시 지원, C API 제공 |
+
+| 제외 | 사유 |
+|---|---|
+| AgileDelta Efficient XML | 상용, 평가판 필요. 국방 상대 시스템이 쓸 가능성이 있어 추후 시험 후보 |
+| Nagasena | 유지 상태 미확인. 추후 시험 후보 |
+| erxi | 라이선스 미표기 |
+| exi (arcriley) | v0.0.1, 공개 직후 |
+| free-exi-proc | 스키마 기반 지원 근거 부족 |
+| go-exi | 알파 |
+| cbExiGen / OpenV2G | 충전 표준 전용 코드 생성기 |
+| pyexi, pyexip | 유지 중단 |
+
+## 4. 검증 결과 (`tools/exi_interop.py`, 2026-12-07)
+
+| 인코더 ↓ / 디코더 → | C (exip) | Java (EXIficient) | Rust (rexi) |
+|---|---|---|---|
+| C (exip) | 860/860 | 860/860 | 860/860 |
+| Java (EXIficient) | 860/860 | 860/860 | 860/860 |
+| Rust (rexi) | 860/860 | 860/860 | 860/860 |
+
+- **바이트 일치:** C–Java, C–Rust, Java–Rust 모두 860/860
+- **경과:**
+  - 처음 EXIficient와 시험: 0/860 (exip의 제한 문자 집합 미구현)
+  - 제한 문자 집합 구현 뒤: 860/860, 81종이 끝 1바이트만 다름
+  - 끝 쓰레기 바이트 수정 뒤: 바이트까지 860/860
+- **한계:**
+  - DTR을 켠 상태는 확인 못 함(DateTimeTable은 ICD 고유라 기준 구현에 없음)
+  - 코드 포인트 255를 넘는 문자가 든 값은 exip가 표준대로 다루지 못함
+
+## 5. 다시 검토할 조건
+- rexi가 `datatypeRepresentationMap`과 제한 문자 집합 전체를 지원하게 될 때: C 코덱 교체 후보
+- exip에서 패치로 막기 어려운 결함이 새로 나올 때
+- 상대 시스템이 AgileDelta Efficient XML 등 다른 구현을 쓴다는 것이 확인될 때
+
+## 6. 다시 돌리기
+기준 구현은 모두 git 제외 폴더 `third_party/`에 둡니다.
+
+| 구성 | 위치 | 준비 |
+|---|---|---|
+| JDK | `third_party/jdk/` | Eclipse Temurin 25.0.5.1 zip 압축 해제(공식 SHA-256 확인) |
+| EXIficient | `third_party/exificient-1.0.7/` | Maven Central jar 8개(공식 SHA-1 확인): `exificient`, `-core`, `-grammars` 1.0.7, `xercesImpl` 2.12.2, `xml-apis` 1.4.01, `slf4j-api`·`slf4j-nop` 2.0.6, `xmlpull` 1.1.3.1 |
+| Rust | `third_party/rust/` | 공식 `rustup-init.exe`(SHA-256 확인)로 설치, PATH 변경 없음(`--no-modify-path`) |
+| rexi | `third_party/rexi/` | `git clone https://github.com/nhenehan/rexi.git`, v0.3.1(`50063e9`) |
+| rexi 브리지 | `tools/rexi_bridge/` → `third_party/rexi_bridge_target/` | 아래 명령으로 빌드 |
+
+```
+$env:RUSTUP_HOME="third_party\rust\rustup"; $env:CARGO_HOME="third_party\rust\cargo"; $env:CARGO_TARGET_DIR="third_party\rexi_bridge_target"
+third_party\rust\cargo\bin\cargo.exe build --release --manifest-path tools\rexi_bridge\Cargo.toml
+uv run python tools/exi_interop.py [--impls cjr] [--limit N] [--keep]
+```
+
+- 자동 시험: `tests/test_exi_interop.py`(준비된 구현으로 실행, 없으면 건너뜀), `tests/test_exi_rcs.py`(Java 없이 기준 파일로 확인)
+
+## 출처
+- [W3C EXI 구현 목록](https://www.w3.org/XML/EXI/), [EXI 1.0 2판](https://www.w3.org/TR/exi/)
+- [exip](https://exip.sourceforge.net/), [ekrich/exip](https://github.com/ekrich/exip), [rwl/exip](https://github.com/rwl/exip)
+- [EXIficient](https://github.com/EXIficient/exificient), [rexi](https://github.com/nhenehan/rexi), [OpenEXI/Nagasena](https://openexi.sourceforge.net/)
+- [AgileDelta Efficient XML SDK](https://www.agiledelta.com/product_efxsdk.html), [국방부 AgileDelta 사례](https://media.defense.gov/2023/Jan/27/2003150923/-1/-1/0/AGILEDELTA_STORY.PDF)
+- [erxi](https://github.com/schachmadinejad/erxi), [exi (arcriley)](https://github.com/arcriley/exi), [free-exi-proc](https://github.com/cepsdev/free-exi-proc), [go-exi](https://github.com/sderkacs/go-exi), [cbExiGen](https://github.com/EVerest/cbexigen)

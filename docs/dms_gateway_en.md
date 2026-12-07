@@ -120,7 +120,7 @@ The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather th
 * Since 2026-12-07 data received over the air is decoded in a separate, memory-capped process ("Isolated receive decoding"). `--in-process-decode` turns this protection off.
 
 ## Interoperability check with another EXI implementation (`tools/exi_interop.py`)
-* **Current result: all 860 A-GRA messages pass in all four directions (C <-> C, Java <-> Java, C -> Java, Java -> C), and both encoders write byte-identical streams for all 860** (2026-12-07, DTRs off).
+* **Current result: exip (C), EXIficient (Java) and rexi (Rust) exchange all 860 A-GRA messages in all nine directions, and the three encoders write byte-identical streams for all 860** (2026-12-07, DTRs off). The implementation survey and selection reasons are in [EXI implementation survey](exi_survey_en.md).
 * **History:**
   * The first run (2026-12-07) gave 0/860 for C -> Java and Java -> C.
   * The cause was that exip 0.5.4 never implemented the EXI Restricted Character Sets (`TODO` in `streamEncode.c` and `streamDecode.c`). The standard encodes strings whose characters are limited by `xs:pattern` as indices into that set; exip wrote plain strings. The A-GRA schema has 173 `xs:pattern` facets (156 distinct patterns), including `SchemaVersion` in every message header, so every message was affected.
@@ -131,18 +131,13 @@ The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather th
   * On the C side `agra_rcs_*` in `native/exi/agra_exi.c` does the work, and `PATCHES` in `tools/build_exi.py` add the calls to exip. A restriction inherits its base type's set, uses its own pattern if it has one, and unites the sets of several patterns (3 places in A-GRA).
   * `ExiCodec(rcs=False)` reproduces the old, non-conforming exip encoding. Streams made the old way do not decode with the new one.
 * **Automated tests:**
-  * `tests/test_exi_interop.py`: with a JDK and EXIficient, all 860 messages in four directions plus byte equality; skipped otherwise.
+  * `tests/test_exi_interop.py`: with whichever references are set up (EXIficient, rexi), all 860 messages in every direction plus byte equality; skipped when neither is.
   * `tests/test_exi_rcs.py`: without Java, bytes and content must match EXIficient-encoded fixtures (`tests/fixtures/exificient/`, 5 messages).
-* **Running it again:** put a JDK and the EXIficient jars in git-ignored folders, then run the script.
-  * JDK: Eclipse Temurin 25.0.5.1 (LTS, the latest LTS as of 2026-12-07) unpacked into `third_party/jdk/` (official SHA-256 checked)
-  * jars: from Maven Central into `third_party/exificient-1.0.7/` (official SHA-1 checked): `exificient`, `exificient-core`, `exificient-grammars` 1.0.7, `xercesImpl` 2.12.2, `xml-apis` 1.4.01, `slf4j-api` and `slf4j-nop` 2.0.6, `xmlpull` 1.1.3.1. EXIficient is an MIT-licensed implementation by Siemens AG and runs on Java 8 or later.
-  ```
-  uv run python tools/exi_interop.py [--dtr] [--limit N] [--keep]
-  ```
-  * On the Java side `tools/exificient/ExiBridge.java` encodes and decodes whole folders with the same grammar XSD (`grammar_xsd`) and settings (strict, bit-packed, options in header, no cookie).
+* **Running it again:** `uv run python tools/exi_interop.py [--impls cjr]`. Setting up the JDK, EXIficient, Rust and rexi is in [EXI implementation survey section 6](exi_survey_en.md#6-running-it-again).
+  * Bridges: `tools/exificient/ExiBridge.java` (Java), `tools/rexi_bridge/` (Rust). Whole folders with the same grammar XSD (`grammar_xsd`) and settings (strict, bit-packed, options in header, no cookie)
 * **Original IDL:** the A-GRA ICD gives only the name `MA_DataPayloadWrapper` and the `EncodedPayload` field, and no IDL file exists in any of the 25 Open Arsenal repositories (file-name search, 2026-12-07). There is still nothing to compare against.
 
 ## Limits
-* Compatibility with other EXI implementations is verified only against EXIficient and with DTRs off; the DateTimeTable DTR is specific to the ICD and absent from EXIficient. Interoperability with the original IDL is not verified because there is no original to compare against.
+* Compatibility with other EXI implementations is verified only against EXIficient and rexi with DTRs off; the DateTimeTable DTR is specific to the ICD and absent from both. Interoperability with the original IDL is not verified because there is no original to compare against.
 * String values follow the standard only for ASCII and Latin-1 (code points up to 255), because exip stores one byte per character; values with larger characters may be encoded differently from other implementations.
 * EXI has no integrity check, so a corrupted stream can still decode: validate the result against the XSD. Non-strict streams and QNames outside the schema are rejected.
