@@ -1,0 +1,60 @@
+# doc-sync 설정 (agra_lacal). 이 파일이 있는 폴더 기준으로 경로를 읽는다.
+# 점검: python ~/.claude/skills/doc-sync/scripts/doc_check.py --config doc-sync.toml
+# 필요 없는 절은 지우면 그 점검을 건너뛴다.
+
+[project]
+root = "."
+language = "ko"
+default_role = "PM"        # 아래 roles에 안 걸린 파일의 담당
+
+# 파일 ↔ 담당 역할. 위에서부터 첫 일치. glob의 *는 /도 넘는다.
+# 이 저장소는 사람 한 명(PM)과 AI 세션(개발·문서)으로 운영한다.
+[[roles]]
+role = "PM"
+globs = ["doc-sync.toml", "CHANGELOG.md"]
+
+[[roles]]
+role = "문서"
+globs = ["*.md", "docs/*"]
+
+[[roles]]
+role = "개발"
+globs = ["server/*", "client/*", "dms/*", "idl/*", "native/*", "nodes/*", "schema/*",
+         "config/*", "tools/*", "scripts/*", "tests/*",
+         "pyproject.toml", "requirements.txt", "uv.lock"]
+
+# 변경 기록: 미출시 절의 미반영 줄을 센다
+[changelog]
+path = "CHANGELOG.md"
+unreleased_heading = "미출시"
+todo_suffix = "반영: ☐"
+item_prefix = "- ["
+
+# 요구사항 문서: 적합성 확인서의 CERT 추적표(첫 칸 LACAL-xxxxxx, 마지막 칸 "결과")
+[requirements]
+path = "docs/compliance.md"
+id_pattern = 'LACAL-\d{6}'
+status_column = -1
+segment_separator = " · "
+confirm_prefixes = ["충족"]       # 첫 조각이 "충족"으로 시작하면 확인 주장
+
+# 확인 기록(공식 시험 도구·자체 시험 결과의 근거)
+[verify_log]
+path = "docs/VERIFY_LOG.md"
+results = ["통과", "부분", "실패"]
+checked_results = ["통과", "부분"]
+unknown_date = "이전"
+columns = { date = 0, target = 1, ids = 2, scope = 3, result = 4, note = 5 }
+
+# 확인 대상
+# - la-cal-harness: Open Arsenal 공식 LA-CAL 시험 도구(서버 1대, PC 1대 구성)
+# - pytest: 자체 시험(uv run pytest)
+[targets]
+names = ["la-cal-harness", "pytest"]
+short_prefixes = []
+
+# 식별자 × 대상 표를 요구사항 문서의 <!-- gen:verify_matrix --> 구역에 둘 때
+# (docs/compliance.md에 아직 구역 없음)
+[verify_matrix]
+region = "verify_matrix"
+id_header = "CERT"
