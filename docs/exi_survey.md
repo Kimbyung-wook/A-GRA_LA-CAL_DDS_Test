@@ -96,6 +96,43 @@
   - 필수 필드 문서 860건: 준비된 모든 구현
   - 2,580건 전체: exip와 rexi(EXIficient는 4번 결함 때문에 제외)
 
+### W3C EXI 시험 스위트 대조 (`tools/exi_w3c.py`, 2026-12-08)
+- **성격:** W3C EXI WG의 상호운용 시험 틀([w3c/exi-testsuite](https://github.com/w3c/exi-testsuite)). 적합성 인증 도구가 아니며, 다른 구현이 만든 기준 스트림과 exip를 맞춰 본 근거
+- **대상:** 우리 설정과 같은 스트림 550건(스키마 기반, Strict, bit-packed, Preserve 없음, DTR 없음)
+- **방법:**
+  - 디코딩: 기준 스트림을 exip로 디코딩하고 다시 인코딩해 같은 바이트인지 확인(어휘 표기 차이 배제)
+  - 인코딩: 원본 XML을 exip로 인코딩해 기준 스트림과 바이트 비교
+  - 2010년 스트림(EfficientXML, Canon)은 헤더가 초안(preview) 버전이라 첫 바이트를 정식 버전 1로 바꿔 비교
+  - 불일치는 rexi와 EXIficient로 다시 대조: 거의 모두 두 구현이 기준과 같고 exip만 다름
+
+| 기준 스트림 | 건수 | 디코딩 일치 | 인코딩 일치 |
+|---|---|---|---|
+| AgileDelta EfficientXML 5.0 (2010) | 215 | 91 | 77 |
+| 같은 것, 옵션 헤더 포함 | 18 | 0 | 0 |
+| Canon (2010) | 189 | 91 | 77 |
+| 같은 것, 옵션 헤더 포함 | 18 | 0 | 0 |
+| canonical EXI (EXIficient 생성) | 55 | 50 | 47 |
+| canonical EXI (OpenEXI 생성) | 55 | 50 | 47 |
+| **합계** | **550** | **282** | **248** |
+
+- **양방향 모두 일치:** 244건. 나머지 306건 분류:
+
+| 분류 | 건수 | 원인 | A-GRA 영향 |
+|---|---|---|---|
+| exip가 문법을 만들지 못함 | 174 | 종합 스키마 `acceptance.xsd` 128, n비트 정수 20, 문자열 외 열거형 10, `xs:list` 10, `xs:union` 4, 대체 그룹 2 | 없음(A-GRA 문법 생성은 성공) |
+| 반복 횟수가 붙은 `sequence`·`choice` | 34 | exip 문법 결함 | 없음(A-GRA에 0곳) |
+| 날짜·시각 | 28 | g 타입(`gYear`, `gMonthDay` 등) 미지원 24(연결부), `24:00:00` 인코딩 차이 4 | g 타입 없음. `24:00:00`은 미분석 |
+| 64비트를 넘는 정수 | 10 | exip 정수 표현 한계 | 없음(A-GRA는 `xs:long`까지) |
+| 값 앞뒤 공백, `whiteSpace` 패싯 | 10 | 연결부가 `collapse`·`replace`를 적용하지 않음 | 낮음(OMS JSON에서 만든 XML은 공백을 덧붙이지 않음) |
+| `xs:base64Binary` | 10 | 연결부가 hexBinary만 처리 | 없음(A-GRA에 없음) |
+| 내용 처리(`contentHandling`) | 6 | 디코딩 오류, 미분석 | 미분석 |
+| 제한 문자 집합·패턴 | 6 | BMP 밖 문자(U+10FFF) 2, 패턴 모음 스키마 4, 미분석 | 낮음(A-GRA 패턴은 Latin-1 안, 150/150 rexi와 바이트 일치) |
+| Strict `xsi:nil` | 2 | 미분석 | 없음(`nillable` 없음) |
+| 원본 XML이 없는 옛 스트림 | 26 | 스위트의 옛 폴더 `restrictedCharacterSets` | 판정 제외 |
+
+- **발견해 고친 결함:** 단순 타입 전역 요소만 있는 스키마로 두 번째 스트림을 처리하면 exip가 힙 손상으로 종료(사용자 스키마를 자체 스키마로 오인해 해제). [dms_gateway.md](dms_gateway.md#알려진-결함과-적용한-패치-toolsbuild_exipy의-patches)
+- **자동 시험:** `tests/test_exi_w3c.py`(스위트가 있을 때만. 충돌 0건, 일치 건수가 줄지 않을 것)
+
 ## 5. 다시 검토할 조건
 - rexi가 `datatypeRepresentationMap`과 제한 문자 집합 전체를 지원하게 될 때: C 코덱 교체 후보
 - exip에서 패치로 막기 어려운 결함이 새로 나올 때
@@ -111,14 +148,16 @@
 | Rust | `third_party/rust/` | 공식 `rustup-init.exe`(SHA-256 확인)로 설치, PATH 변경 없음(`--no-modify-path`) |
 | rexi | `third_party/rexi/` | `git clone https://github.com/nhenehan/rexi.git`, v0.3.1(`50063e9`) |
 | rexi 브리지 | `tools/rexi_bridge/` → `third_party/rexi_bridge_target/` | 아래 명령으로 빌드 |
+| W3C EXI 시험 스위트 | `third_party/exi-testsuite-dl/exi-testsuite-master/` | GitHub `w3c/exi-testsuite` master zip 압축 해제(데이터만 읽음, 스크립트·jar 실행 안 함) |
 
 ```
 $env:RUSTUP_HOME="third_party\rust\rustup"; $env:CARGO_HOME="third_party\rust\cargo"; $env:CARGO_TARGET_DIR="third_party\rexi_bridge_target"
 third_party\rust\cargo\bin\cargo.exe build --release --manifest-path tools\rexi_bridge\Cargo.toml
 uv run python tools/exi_interop.py [--corpus minimal|rich|all] [--impls cjr] [--limit N] [--keep]
+uv run python tools/exi_w3c.py [--impl EfficientXML5.0,Canon,canonical] [--json 결과.json]
 ```
 
-- 자동 시험: `tests/test_exi_interop.py`(준비된 구현으로 실행, 없으면 건너뜀. 범위는 4절), `tests/test_exi_rcs.py`(Java 없이 기준 파일로 확인)
+- 자동 시험: `tests/test_exi_interop.py`(준비된 구현으로 실행, 없으면 건너뜀. 범위는 4절), `tests/test_exi_rcs.py`(Java 없이 기준 파일로 확인), `tests/test_exi_w3c.py`(스위트가 있을 때)
 
 ## 출처
 - [W3C EXI 구현 목록](https://www.w3.org/XML/EXI/), [EXI 1.0 2판](https://www.w3.org/TR/exi/)

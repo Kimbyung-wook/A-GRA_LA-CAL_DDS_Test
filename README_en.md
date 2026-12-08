@@ -71,7 +71,7 @@ flowchart LR
 - **Needs:** only [uv](https://docs.astral.sh/uv/); uv fetches Python 3.12.10 itself.
 ```
 uv sync                                      # create .venv (versions pinned in uv.lock)
-uv run pytest                                # 149 automated tests
+uv run pytest                                # 151 automated tests
 uv run python tools/run_demo.py              # one-server demo
 uv run python tools/run_demo.py --dds        # two servers linked by DDS
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)

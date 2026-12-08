@@ -181,3 +181,20 @@ def test_repeated_uuid_is_compact(oms, exi):
     repeated = len(exi.encode(oms.to_xml_bytes(msg)))
     distinct = len(exi.encode(oms.to_xml_bytes(SkeletonBuilder(oms).message("MA_TxDataPayloadCommand"))))
     assert repeated < distinct
+
+
+@needs_build
+def test_simple_type_only_schema_survives_repeated_streams(tmp_path):
+    # exip freed the caller's schema after the first stream when it had no grammars beyond the built-in
+    # simple types (tools/build_exi.py, "Own schema"); the second call then crashed the process.
+    from dms.exi import encode_schemaless, xsd_to_events
+    xsd = (b'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:foo">'
+           b'<xs:element name="A" type="xs:nonNegativeInteger"/></xs:schema>')
+    (tmp_path / "s.xsd").write_bytes(xsd)
+    grammar = tmp_path / "s.xsd.exi"
+    grammar.write_bytes(encode_schemaless(xsd_to_events(xsd)))
+    with ExiCodec(schemas=[grammar], sources=[tmp_path / "s.xsd"], dtr=False) as codec:
+        streams = [codec.encode(b'<A xmlns="urn:foo">17179869175</A>') for _ in range(3)]
+        assert len(set(streams)) == 1
+        for _ in range(3):
+            assert etree.fromstring(codec.decode(streams[0])).text == "17179869175"

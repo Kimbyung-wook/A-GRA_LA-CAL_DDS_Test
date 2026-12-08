@@ -96,6 +96,43 @@
   - 860 required-only documents: every available implementation
   - all 2,580 documents: exip and rexi (EXIficient left out because of defect 4)
 
+### W3C EXI test suite (`tools/exi_w3c.py`, 2026-12-08)
+- **Nature:** the W3C EXI WG interoperability framework ([w3c/exi-testsuite](https://github.com/w3c/exi-testsuite)). Not a conformance certification; evidence from matching exip against streams made by other implementations
+- **Scope:** the 550 streams in our configuration (schema-informed, strict, bit-packed, no Preserve options, no DTR)
+- **Method:**
+  - decode: exip decodes the reference stream and re-encodes it; the bytes must match (lexical forms do not matter)
+  - encode: exip encodes the source XML; the bytes must match the reference stream
+  - the 2010 streams (EfficientXML, Canon) carry a draft (preview) version header; their first byte is set to the final version 1 before comparing
+  - disagreements were rechecked with rexi and EXIficient: in nearly all of them both agree with the reference and only exip differs
+
+| Reference streams | Streams | Decode match | Encode match |
+|---|---|---|---|
+| AgileDelta EfficientXML 5.0 (2010) | 215 | 91 | 77 |
+| same, options in header | 18 | 0 | 0 |
+| Canon (2010) | 189 | 91 | 77 |
+| same, options in header | 18 | 0 | 0 |
+| canonical EXI (by EXIficient) | 55 | 50 | 47 |
+| canonical EXI (by OpenEXI) | 55 | 50 | 47 |
+| **Total** | **550** | **282** | **248** |
+
+- **Both directions match:** 244 streams. The other 306:
+
+| Class | Streams | Cause | Effect on A-GRA |
+|---|---|---|---|
+| exip cannot build the grammar | 174 | composite schema `acceptance.xsd` 128, n-bit integers 20, non-string enumerations 10, `xs:list` 10, `xs:union` 4, substitution groups 2 | None (the A-GRA grammars build) |
+| `sequence` / `choice` with occurrence bounds | 34 | exip grammar defect | None (none in A-GRA) |
+| Date and time | 28 | g types (`gYear`, `gMonthDay`, ...) unsupported in the glue 24, `24:00:00` encoded differently 4 | No g types; `24:00:00` not analysed |
+| Integers beyond 64 bits | 10 | exip integer representation | None (A-GRA goes up to `xs:long`) |
+| Leading/trailing blanks, `whiteSpace` facet | 10 | the glue does not apply `collapse` / `replace` | Low (XML built from OMS JSON has no added blanks) |
+| `xs:base64Binary` | 10 | the glue handles hexBinary only | None (not in A-GRA) |
+| Content handling (`contentHandling`) | 6 | decode errors, not analysed | Not analysed |
+| Restricted character sets, patterns | 6 | a character outside the BMP (U+10FFF) 2, pattern collection schemas 4, not analysed | Low (A-GRA patterns stay within Latin-1; 150/150 byte-identical with rexi) |
+| Strict `xsi:nil` | 2 | not analysed | None (no `nillable`) |
+| Old streams without source XML | 26 | the suite's old `restrictedCharacterSets` folder | Not judged |
+
+- **Defect found and fixed:** with a schema of only simple-typed global elements, exip crashed with heap corruption on the second stream (it freed the caller's schema, taking it for its own). See [dms_gateway_en.md](dms_gateway_en.md#known-defects-and-applied-patches-patches-in-toolsbuild_exipy)
+- **Automated test:** `tests/test_exi_w3c.py` (only when the suite is present; no crash, match counts must not drop)
+
 ## 5. When to reconsider
 - rexi supports `datatypeRepresentationMap` and all Restricted Character Sets: candidate to replace the C codec
 - exip shows a defect that a patch cannot contain
@@ -111,14 +148,16 @@ All reference implementations live in the git-ignored `third_party/`.
 | Rust | `third_party/rust/` | Installed with the official `rustup-init.exe` (SHA-256 checked), PATH untouched (`--no-modify-path`) |
 | rexi | `third_party/rexi/` | `git clone https://github.com/nhenehan/rexi.git`, v0.3.1 (`50063e9`) |
 | rexi bridge | `tools/rexi_bridge/` → `third_party/rexi_bridge_target/` | Build with the commands below |
+| W3C EXI test suite | `third_party/exi-testsuite-dl/exi-testsuite-master/` | Unpack the GitHub `w3c/exi-testsuite` master zip (data only; no script or jar is run) |
 
 ```
 $env:RUSTUP_HOME="third_party\rust\rustup"; $env:CARGO_HOME="third_party\rust\cargo"; $env:CARGO_TARGET_DIR="third_party\rexi_bridge_target"
 third_party\rust\cargo\bin\cargo.exe build --release --manifest-path tools\rexi_bridge\Cargo.toml
 uv run python tools/exi_interop.py [--corpus minimal|rich|all] [--impls cjr] [--limit N] [--keep]
+uv run python tools/exi_w3c.py [--impl EfficientXML5.0,Canon,canonical] [--json results.json]
 ```
 
-- Automated tests: `tests/test_exi_interop.py` (runs with whichever implementations are set up, skipped otherwise; scope in section 4), `tests/test_exi_rcs.py` (fixtures, no Java needed)
+- Automated tests: `tests/test_exi_interop.py` (runs with whichever implementations are set up, skipped otherwise; scope in section 4), `tests/test_exi_rcs.py` (fixtures, no Java needed), `tests/test_exi_w3c.py` (when the suite is present)
 
 ## Sources
 - [W3C EXI implementations](https://www.w3.org/XML/EXI/), [EXI 1.0 Second Edition](https://www.w3.org/TR/exi/)

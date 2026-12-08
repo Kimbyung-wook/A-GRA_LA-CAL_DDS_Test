@@ -305,7 +305,7 @@ class ExiCodec:
 
     def __init__(self, lib: Path | None = None, schemas: list[Path] | None = None,
                  strict: bool = True, options: bool = True, cookie: bool = False, dtr: bool = True,
-                 rcs: bool = True):
+                 rcs: bool = True, sources: list[Path] | None = None):
         self._lib = _load(lib or DEFAULT_LIB)
         self._handle = None
         self._lock = threading.Lock()
@@ -315,8 +315,9 @@ class ExiCodec:
             raise ExiError(f"missing {missing[0]}; run: uv run python tools/build_exi.py")
         docs = [p.read_bytes() for p in paths]
         # Restricted character sets (EXI 1.0 7.1.10.1) from the pattern facets of the source XSDs.
-        # rcs=False reproduces exip's original, non-conforming encoding of such strings.
-        table = rcs_table(source_schemas(paths)) if rcs else b""
+        # rcs=False reproduces exip's original, non-conforming encoding of such strings. sources gives
+        # the XSDs directly when the grammar files are not named after schema/<xsd>.
+        table = rcs_table([Path(s) for s in sources] if sources is not None else source_schemas(paths)) if rcs else b""
         err = (c_char * _ERR_LEN)()
         handle = self._lib.agra_exi_open((c_char_p * len(docs))(*docs), (c_size_t * len(docs))(*map(len, docs)),
                                          len(docs), table, len(table), err, _ERR_LEN)

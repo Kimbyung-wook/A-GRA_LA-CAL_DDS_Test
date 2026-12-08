@@ -101,6 +101,62 @@ PATCHES = [
         "\tstrm->context.typeCast = FALSE; /* agra_lacal fix: only the first event after xsi:type */\n"
         "\treturn getBitsNumber(prodCount - 1 + secondLevelExists);\n}",
     ),
+    # Own schema: closing a stream freed the schema tables whenever staticGrCount <= SIMPLE_TYPE_COUNT, meant
+    # for the schema-less / built-in schema the stream allocates itself. A user schema with only simple-typed
+    # global elements has no grammars beyond the built-in ones, so the caller's schema was freed after the
+    # first stream and the next one crashed (heap corruption). ownSchema marks the stream's own schema.
+    # Found by the W3C EXI test suite (interop-canonical unsignedInteger, dateTime).
+    (
+        "include/procTypes.h",
+        "\tboolean typeCast;\n",
+        "\tboolean typeCast;\n\n"
+        "\t/** agra_lacal fix: TRUE if the stream allocated its schema (schema-less or built-in types only) */\n"
+        "\tboolean ownSchema;\n",
+    ),
+    (
+        "src/contentIO/src/EXIParser.c",
+        "\tparser->strm.context.typeCast = FALSE; /* agra_lacal fix */\n",
+        "\tparser->strm.context.typeCast = FALSE; /* agra_lacal fix */\n"
+        "\tparser->strm.context.ownSchema = FALSE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/EXISerializer.c",
+        "\tstrm->context.typeCast = FALSE; /* agra_lacal fix */\n",
+        "\tstrm->context.typeCast = FALSE; /* agra_lacal fix */\n\tstrm->context.ownSchema = FALSE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/headerEncode.c",
+        "\t\toptions_strm.context.typeCast = FALSE; /* agra_lacal fix */\n",
+        "\t\toptions_strm.context.typeCast = FALSE; /* agra_lacal fix */\n"
+        "\t\toptions_strm.context.ownSchema = FALSE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/EXIParser.c",
+        "\t\tTRY(initSchema(parser->strm.schema, INIT_SCHEMA_BUILD_IN_TYPES));\n",
+        "\t\tTRY(initSchema(parser->strm.schema, INIT_SCHEMA_BUILD_IN_TYPES));\n"
+        "\t\tparser->strm.context.ownSchema = TRUE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/EXIParser.c",
+        "\t\tTRY(initSchema(parser->strm.schema, INIT_SCHEMA_SCHEMA_LESS_MODE));\n",
+        "\t\tTRY(initSchema(parser->strm.schema, INIT_SCHEMA_SCHEMA_LESS_MODE));\n"
+        "\t\tparser->strm.context.ownSchema = TRUE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/EXISerializer.c",
+        "\t\tTRY(initSchema(strm->schema, INIT_SCHEMA_BUILD_IN_TYPES));\n",
+        "\t\tTRY(initSchema(strm->schema, INIT_SCHEMA_BUILD_IN_TYPES));\n\t\tstrm->context.ownSchema = TRUE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/contentIO/src/EXISerializer.c",
+        "\t\tTRY(initSchema(strm->schema, INIT_SCHEMA_SCHEMA_LESS_MODE));\n",
+        "\t\tTRY(initSchema(strm->schema, INIT_SCHEMA_SCHEMA_LESS_MODE));\n\t\tstrm->context.ownSchema = TRUE; /* agra_lacal fix */\n",
+    ),
+    (
+        "src/common/src/memManagement.c",
+        "\t\tif(strm->schema->staticGrCount <= SIMPLE_TYPE_COUNT)\n",
+        "\t\tif(strm->context.ownSchema) /* agra_lacal fix: a user schema may have only built-in grammars */\n",
+    ),
     # Fractional seconds: zeros between non-zero digits were dropped on decode (".102" -> ".012").
     (
         "src/streamIO/src/streamDecode.c",

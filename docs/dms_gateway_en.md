@@ -76,6 +76,7 @@ uv run python nodes/node_dms.py --domain 0 [--system-id <UUID>] [--peer <address
 | Integers with a negative lower bound added without sign | `xs:byte` -128 decoded as 4294967168 | Signed sum (2026-12-07) |
 | Strings read and written byte by byte | Values with non-ASCII characters could not be exchanged with other implementations | Values kept as UTF-8, written as code points with code-point lengths (2026-12-07) |
 | Strict: second-level code (`xsi:type`) also in the type grammar used after `xsi:type` | The first event code of an element cast to a type with sub-types was one bit longer | The first event after `xsi:type` is coded without the second level (EXI 1.0 8.5.4.4.2, 2026-12-07) |
+| A schema without grammars beyond the built-in simple types was freed on close, taken for the stream's own | With only simple-typed global elements, the second stream crashed with heap corruption (W3C test suite) | Only a schema the stream allocated is freed (`ownSchema`, 2026-12-08) |
 
 The DateTimeTable DTR hooks also live in `PATCHES`; they add a feature rather than fix a defect.
 

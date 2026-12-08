@@ -71,7 +71,7 @@ flowchart LR
 - **준비:** [uv](https://docs.astral.sh/uv/)만 있으면 됩니다. Python 3.12.10은 uv가 자동으로 받습니다.
 ```
 uv sync                                      # .venv 생성 (uv.lock 고정 버전)
-uv run pytest                                # 자동 시험 149개
+uv run pytest                                # 자동 시험 151개
 uv run python tools/run_demo.py              # 서버 1대 시연
 uv run python tools/run_demo.py --dds        # DDS로 연결된 서버 2대 시연
 uv run python tools/run_demo.py --dds --live # 계속 실행하며 실시간 모니터 열기 (Ctrl+C로 종료)
