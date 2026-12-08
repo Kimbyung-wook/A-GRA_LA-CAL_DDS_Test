@@ -2,8 +2,8 @@
 
 > 한국어: [compliance.md](compliance.md)
 
-- **Contents:** how the agra_lacal CAL Server was checked against the certification requirements (CERTs) of the OMS Language Agnostic CAL specification, with the evidence
-- **Nature:** **a self-assessment, not a certification by an official body.**
+- **Contents:** check results and evidence of the agra_lacal CAL Server against the certification requirements (CERTs) of the OMS Language Agnostic CAL specification
+- **Nature:** **self-assessment. Not a certification by an official body**
 
 ## 1. Subject and conclusion
 
@@ -13,14 +13,14 @@
 | Specification | OMSC-SPC-013 RevB *Language Agnostic CAL Specification* (OMS 2.5) |
 | Protocols | WebSocket (RFC 6455) + OWP (OMS WebSocket Protocol) subprotocol `owp`, version `1.0` |
 | Message schema | A-GRA 6.0a `A-GRA_MessageDefinitions_v6_0_a.xsd`, schema version `006.0.ASK` |
-| Conclusion | **All 14 CERTs LACAL-000001..014 met.** All 72 tests of the Open Arsenal harness pass at both the `standard` and `exhaustive` tiers, and all 121 project tests pass |
+| Conclusion | **All 14 CERTs LACAL-000001..014 met.** Open Arsenal harness: all 72 tests pass at both `standard` and `exhaustive` tiers; all 121 project tests pass |
 
 ## 2. Method and environment
 
 | Item | Value |
 |---|---|
 | Date | 2026-12-07 |
-| Official harness | Open Arsenal [la-cal-harness](https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness) commit `c28a612` (2026-11-10, Apache-2.0), a black-box test over OWP |
+| Official harness | Open Arsenal [la-cal-harness](https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness) commit `c28a612` (2026-11-10, Apache-2.0). Black-box test over OWP |
 | Harness config | [`config/la_cal_harness.yaml`](../config/la_cal_harness.yaml) |
 | Server config | [`config/server_a.yaml`](../config/server_a.yaml) (one server, local routing) |
 | Project tests | `uv run pytest`, 121 tests. Per-CERT tests in [`tests/test_session_certs.py`](../tests/test_session_certs.py), message format tests in [`tests/test_omsjson.py`](../tests/test_omsjson.py) |
@@ -31,7 +31,7 @@
 ## 3. CERT traceability
 
 - **Spec location:** the section title in the specification
-- **Official tests:** harness test functions marked with that CERT (a function may cover several CERTs)
+- **Official tests:** harness test functions marked with that CERT (one function may cover several CERTs)
 
 | CERT | Requirement (summary) | Spec location | Implementation | Project tests | Official tests | Result |
 |---|---|---|---|---|---|---|
@@ -59,21 +59,30 @@
 
 ## 4. Interpretations and configuration-dependent behaviour
 
-Where the specification leaves details open or to the server configuration:
+Implementation of details the spec leaves open or to server configuration:
 
-* **Last field:** OWP splits fields on spaces and tabs, but JSON may contain spaces, so the last field of `INIT`, `PUB` and `MSG` is the rest of the frame.
-* **INIT failures:** the server sends `-ERR` and closes with code 1008 ("fail the connection").
-* **Per-topic messages (LACAL-000008/009):** the Network Configuration defines valid CAL Topics. Topics bound in `topic_messages` reject PUB and SUB of unlisted messages with `-ERR Illegal-State`. Unbound topics accept any schema message. The harness ran against bound topics (`harness.setting`, `harness.status`).
-* **Characters XML cannot hold (LACAL-000006):** values with control characters or NUL are rejected with `-ERR Invalid-Message`.
-* **Subscription groups:** one member receives each message per server. There is no coordination across servers.
+- **Last field:** last field of `INIT`, `PUB`, `MSG` = rest of the frame
+  - Reason: OWP splits fields on spaces and tabs; JSON may contain spaces
+- **INIT failures:** `-ERR`, then close with code 1008 (spec: "fail the connection")
+- **Per-topic messages (LACAL-000008/009):** valid CAL Topics defined by the Network Configuration (spec rule)
+  - Topics bound in `topic_messages`: PUB and SUB of unlisted messages rejected with `-ERR Illegal-State`
+  - Unbound topics: any schema message accepted
+  - Harness: checked against bound topics (`harness.setting`, `harness.status`)
+- **Characters XML cannot hold (LACAL-000006):** values with control characters or NUL rejected with `-ERR Invalid-Message`
+- **Subscription groups:** one member receives each message, per server
+  - No coordination across servers
 
 ## 5. Out of scope and limits
 
-* No certification by an official body.
-* The harness ran only against one server on one PC. The two-server DDS setup is covered by project tests only.
-* The harness fills `xs:hexBinary` fields with non-hex text, so the harness config uses two messages without binary fields. Conversion of all 860 schema messages is covered by the project test `test_agra_all_messages_roundtrip`.
-* Some of the harness's own unit tests (config file paths, mock server) fail or hang on Windows. They do not affect the server conformance tests (`tests/cert`).
-* DDS-Security and EXI payloads between servers are not implemented. They are not subjects of the 14 CERTs.
+- No certification by an official body
+- Harness: one PC, one-server setup only
+  - Two-server DDS setup covered by project tests only
+- Harness `xs:hexBinary` fields: filled with non-hex text
+  - Hence harness config uses only two messages without binary fields
+  - Conversion of all 860 schema messages covered by project test `test_agra_all_messages_roundtrip`
+- Some of the harness's own unit tests (config file paths, mock server): fail or hang on Windows
+  - No effect on server conformance tests (`tests/cert`)
+- DDS-Security, EXI payloads between servers: not implemented, not subjects of the 14 CERTs
 
 ## 6. How to repeat the check
 
@@ -87,11 +96,11 @@ $env:LACAL_CONFIG="../config/la_cal_harness.yaml"; $env:LACAL_TARGET_URL="ws://1
 .venv\Scripts\python.exe -m la_cal_harness.report reports/junit.xml reports/compliance.md
 ```
 
-Run the project tests from the repository root with `uv run pytest`.
+- Project tests: `uv run pytest` from the repository root
 
 ## 7. Evidence (`docs/compliance/`)
 
-Harness output kept as produced, with only local paths and the computer name masked.
+- Harness output kept as produced; only local paths and computer name masked
 
 | File | Content |
 |---|---|

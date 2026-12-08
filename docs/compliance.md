@@ -2,8 +2,8 @@
 
 > English: [compliance_en.md](compliance_en.md)
 
-- **내용:** agra_lacal CAL Server가 OMS Language Agnostic CAL 사양서의 인증 항목(CERT)을 지키는지 확인한 결과와 증빙
-- **성격:** **자체 확인 결과이며 공식 인증 기관의 인증이 아닙니다.**
+- **내용:** agra_lacal CAL Server의 OMS Language Agnostic CAL 사양서 인증 항목(CERT) 준수 확인 결과와 증빙
+- **성격:** **자체 확인 결과. 공식 인증 기관의 인증 아님**
 
 ## 1. 대상과 결론
 
@@ -13,25 +13,25 @@
 | 기준 사양 | OMSC-SPC-013 RevB *Language Agnostic CAL Specification* (OMS 2.5) |
 | 지원 프로토콜 | WebSocket (RFC 6455) + OWP(OMS WebSocket Protocol) 하위 프로토콜 `owp`, 버전 `1.0` |
 | 메시지 스키마 | A-GRA 6.0a `A-GRA_MessageDefinitions_v6_0_a.xsd`, 스키마 버전 `006.0.ASK` |
-| 결론 | CERT LACAL-000001~014 **14개 모두 충족**. Open Arsenal 공식 시험 도구에서 72개 시험이 `standard`·`exhaustive` 두 단계 모두 통과했고, 자체 시험 121개도 모두 통과함 |
+| 결론 | CERT LACAL-000001~014 **14개 모두 충족**. Open Arsenal 공식 시험 도구 72개 시험 `standard`·`exhaustive` 두 단계 모두 통과, 자체 시험 121개 모두 통과 |
 
 ## 2. 확인 방법과 환경
 
 | 항목 | 내용 |
 |---|---|
 | 확인 일시 | 2026-12-07 |
-| 공식 시험 도구 | Open Arsenal [la-cal-harness](https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness) 커밋 `c28a612` (2026-11-10, Apache-2.0). 서버 밖에서 OWP로 접속해 동작만 보는 시험 |
+| 공식 시험 도구 | Open Arsenal [la-cal-harness](https://gitlab.com/open-arsenal/ams-gra/hello-world-sk/test/la-cal-harness) 커밋 `c28a612` (2026-11-10, Apache-2.0). 외부에서 OWP로 접속해 동작만 보는 시험 |
 | 시험 도구 설정 | [`config/la_cal_harness.yaml`](../config/la_cal_harness.yaml) |
 | 서버 설정 | [`config/server_a.yaml`](../config/server_a.yaml) (서버 1대, 로컬 라우팅) |
 | 자체 시험 | `uv run pytest` 121개. CERT별 시험은 [`tests/test_session_certs.py`](../tests/test_session_certs.py), 메시지 형식 시험은 [`tests/test_omsjson.py`](../tests/test_omsjson.py) |
-| 실행 환경 | Windows 11, Python 3.12.10, websockets 17.1, lxml 6.1.3. 시험 도구와 서버는 같은 PC에서 실행 |
+| 실행 환경 | Windows 11, Python 3.12.10, websockets 17.1, lxml 6.1.3. 시험 도구·서버 같은 PC에서 실행 |
 
 - 시험 도구가 만든 메시지 변형: `standard` 48개, `exhaustive` 395개, 모두 기대한 응답
 
 ## 3. CERT 추적표
 
 - **사양서 위치:** 사양서의 절 제목
-- **공식 시험:** 시험 도구 코드에서 그 CERT 표시가 붙은 시험 함수 수(한 함수가 여러 CERT를 확인하는 경우 포함)
+- **공식 시험:** 시험 도구 코드 중 해당 CERT 표시가 붙은 시험 함수 수(한 함수가 여러 CERT 확인 가능)
 
 | CERT | 요구 사항 (요약) | 사양서 위치 | 구현 위치 | 자체 시험 | 공식 시험 | 결과 |
 |---|---|---|---|---|---|---|
@@ -54,7 +54,8 @@
 
 ### 확인 현황 (자동 생성)
 
-[확인 기록](VERIFY_LOG.md)에서 CERT × 확인 대상별 마지막 확인 날짜를 모은 표입니다. 손으로 고치지 않고 `verify_matrix.py --write`로 다시 만듭니다.
+- [확인 기록](VERIFY_LOG.md)의 CERT × 확인 대상별 마지막 확인 날짜
+- 수기 수정 금지. `verify_matrix.py --write`로 재생성
 
 <!-- gen:verify_matrix -->
 | CERT | la-cal-harness | pytest |
@@ -77,21 +78,30 @@
 
 ## 4. 해석과 설정에 따른 동작
 
-사양서에 세부 규정이 없거나 서버 설정에 맡겨진 부분은 아래처럼 구현했습니다.
+사양서 미규정·서버 설정 위임 부분의 구현:
 
-* **마지막 필드:** OWP는 공백과 탭으로 필드를 나누지만 JSON 안에도 공백이 있으므로, `INIT`, `PUB`, `MSG`의 마지막 필드는 프레임의 나머지 전체로 읽습니다.
-* **INIT 실패:** `-ERR`를 보낸 뒤 종료 코드 1008로 연결을 닫습니다(사양서의 "fail the connection").
-* **주제별 메시지 (LACAL-000008/009):** 사양서는 Network Configuration이 유효한 CAL Topic을 정한다고 규정합니다. `topic_messages`에 묶인 주제는 목록에 없는 메시지의 PUB·SUB를 `-ERR Illegal-State`로 거부합니다. 묶지 않은 주제는 스키마의 모든 메시지를 받습니다. 공식 시험은 묶인 주제(`harness.setting`, `harness.status`)로 확인했습니다.
-* **XML에 쓸 수 없는 문자 (LACAL-000006):** 제어 문자나 NUL이 든 값은 `-ERR Invalid-Message`로 거부합니다.
-* **Subscription Group:** 서버 단위로 한 구독자에게만 전달합니다. 서버 여러 대에 걸친 조정은 하지 않습니다.
+- **마지막 필드:** `INIT`, `PUB`, `MSG`의 마지막 필드 = 프레임의 나머지 전체
+  - 이유: OWP 필드 구분은 공백·탭, JSON 안에도 공백 존재
+- **INIT 실패:** `-ERR` 전송 후 종료 코드 1008로 연결 닫음(사양서의 "fail the connection")
+- **주제별 메시지 (LACAL-000008/009):** 유효한 CAL Topic은 Network Configuration이 정함(사양서 규정)
+  - `topic_messages`에 묶인 주제: 목록 밖 메시지의 PUB·SUB를 `-ERR Illegal-State`로 거부
+  - 묶지 않은 주제: 스키마의 모든 메시지 수용
+  - 공식 시험: 묶인 주제(`harness.setting`, `harness.status`)로 확인
+- **XML에 쓸 수 없는 문자 (LACAL-000006):** 제어 문자·NUL 포함 값은 `-ERR Invalid-Message`로 거부
+- **Subscription Group:** 서버 단위로 한 구독자에게만 전달
+  - 서버 여러 대 간 조정 없음
 
 ## 5. 확인 범위 밖과 제약
 
-* 공식 인증 기관의 인증은 받지 않았습니다.
-* 공식 시험은 PC 한 대에서 서버 1대 구성으로만 실행했습니다. DDS로 연결한 서버 2대 구성은 자체 시험으로만 확인했습니다.
-* 공식 시험 도구는 `xs:hexBinary` 칸에 16진수가 아닌 글자를 넣어 메시지를 만듭니다. 그래서 공식 시험 설정에는 이진값 칸이 없는 메시지 2종만 썼습니다. 스키마의 메시지 860종 전체 변환은 자체 시험(`test_agra_all_messages_roundtrip`)으로 확인했습니다.
-* 공식 시험 도구 자체의 단위 시험 중 일부(설정 파일 경로, 모의 서버)는 Windows에서 실패하거나 멈춥니다. 서버 적합성 시험(`tests/cert`) 결과에는 영향이 없습니다.
-* DDS-Security, 서버 간 EXI 페이로드는 구현하지 않았습니다. 14개 CERT의 대상은 아닙니다.
+- 공식 인증 기관의 인증 없음
+- 공식 시험: PC 한 대, 서버 1대 구성만 실행
+  - DDS로 연결한 서버 2대 구성은 자체 시험으로만 확인
+- 공식 시험 도구의 `xs:hexBinary` 칸: 16진수가 아닌 글자로 메시지 생성
+  - 그래서 공식 시험 설정은 이진값 칸 없는 메시지 2종만 사용
+  - 스키마 메시지 860종 전체 변환은 자체 시험(`test_agra_all_messages_roundtrip`)으로 확인
+- 공식 시험 도구 자체 단위 시험 일부(설정 파일 경로, 모의 서버): Windows에서 실패 또는 멈춤
+  - 서버 적합성 시험(`tests/cert`) 결과에는 영향 없음
+- DDS-Security, 서버 간 EXI 페이로드: 미구현, 14개 CERT 대상 아님
 
 ## 6. 다시 확인하는 방법
 
@@ -105,11 +115,11 @@ $env:LACAL_CONFIG="../config/la_cal_harness.yaml"; $env:LACAL_TARGET_URL="ws://1
 .venv\Scripts\python.exe -m la_cal_harness.report reports/junit.xml reports/compliance.md
 ```
 
-저장소 루트에서 자체 시험은 `uv run pytest`로 실행합니다.
+- 자체 시험: 저장소 루트에서 `uv run pytest`
 
 ## 7. 증빙 파일 (`docs/compliance/`)
 
-시험 도구가 만든 출력을 그대로 두었고, PC 경로와 컴퓨터 이름만 가렸습니다.
+- 시험 도구 출력 그대로 보존, PC 경로·컴퓨터 이름만 가림
 
 | 파일 | 내용 |
 |---|---|

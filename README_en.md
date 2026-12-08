@@ -71,7 +71,7 @@ flowchart LR
 - **Needs:** only [uv](https://docs.astral.sh/uv/); uv fetches Python 3.12.10 itself.
 ```
 uv sync                                      # create .venv (versions pinned in uv.lock)
-uv run pytest                                # 151 automated tests
+uv run pytest                                # 155 automated tests
 uv run python tools/run_demo.py              # one-server demo
 uv run python tools/run_demo.py --dds        # two servers linked by DDS
 uv run python tools/run_demo.py --dds --live # keep running and open the live monitor (Ctrl+C to stop)
@@ -82,20 +82,22 @@ uv run python tools/run_demo.py --dds --live # keep running and open the live mo
 ## Where to read next
 | I want to | Document |
 |---|---|
-| understand the structure, decisions and code reading order | [Guide](docs/guide_en.md) |
-| install, move to another PC, or update the schema | [Setup and migration](docs/setup_en.md) |
-| start servers and nodes myself and watch the message flow | [Running and monitoring](docs/running_en.md) |
-| know the wire format per hop and the spec interpretations | [Protocol and wire formats](docs/protocol_en.md) |
-| show evidence that the server follows the specification | [Conformance statement](docs/compliance_en.md) |
-| use the over-the-air hop between aircraft (EXI, IDL) | [DMS over-the-air](docs/dms_gateway_en.md) |
-| know why these EXI implementations were chosen | [EXI implementation survey](docs/exi_survey_en.md) |
-| use the admin API | [Graph API](docs/graph_api_en.md), [Trace API](docs/trace_api_en.md) |
+| understand the structure, decisions and code reading order<br>→ Structure, design decisions, message flow, code reading order, common tasks, lessons | [Guide](docs/guide_en.md) |
+| install, move to another PC, or update the schema<br>→ uv environment, scripted move to another PC (offline too), re-importing the XSDs | [Setup and migration](docs/setup_en.md) |
+| use only the server and attach my own node (service)<br>→ Service registration, message skeletons, Python and other-language node examples, error fixes | [Writing a node](docs/node_guide_en.md) |
+| start servers and nodes myself and watch the message flow<br>→ Demo and manual run commands, server ports, live monitor, graph and CLI tools | [Running and monitoring](docs/running_en.md) |
+| know the wire format per hop and the spec interpretations<br>→ Why LA-CAL, wire format per hop, spec interpretations and known limits | [Protocol and wire formats](docs/protocol_en.md) |
+| show evidence that the server follows the specification<br>→ Evidence for all 14 CERTs, 72 official harness tests passed, steps to reproduce | [Conformance statement](docs/compliance_en.md) |
+| use the over-the-air hop between aircraft (EXI, IDL)<br>→ Gateway, IDL and EXI codec design, exip defects and patches, interop results, troubleshooting | [DMS over-the-air](docs/dms_gateway_en.md) |
+| know why these EXI implementations were chosen<br>→ 13 EXI implementations surveyed, why exip, cross-checks of 3 implementations and the W3C suite | [EXI implementation survey](docs/exi_survey_en.md) |
+| use the admin API<br>→ Graph API: service/topic graph; Trace API: per-message timing | [Graph API](docs/graph_api_en.md), [Trace API](docs/trace_api_en.md) |
 
 ## Repository layout (summary)
 | Folder | Content |
 |---|---|
 | `server/` | CAL Server: OWP handling, OMS JSON ⇄ XML with XSD validation, routing, DDS backend, admin API |
-| `client/` | asyncio CAL Client |
+| `client/` | asyncio CAL Client. Copy this folder alone to use it in another repository (needs only `websockets`) |
+| `examples/` | Node example (`hello_node.py`, [Writing a node](docs/node_guide_en.md)) |
 | `nodes/` | Demo nodes (`node_a`, `node_b`, `node_dms`) |
 | `dms/`, `idl/`, `native/` | DMS over-the-air gateway, IDL, EXI codec |
 | `config/` | Server configuration (Network Configuration) and the official harness config |

@@ -71,7 +71,7 @@ flowchart LR
 - **준비:** [uv](https://docs.astral.sh/uv/)만 있으면 됩니다. Python 3.12.10은 uv가 자동으로 받습니다.
 ```
 uv sync                                      # .venv 생성 (uv.lock 고정 버전)
-uv run pytest                                # 자동 시험 151개
+uv run pytest                                # 자동 시험 155개
 uv run python tools/run_demo.py              # 서버 1대 시연
 uv run python tools/run_demo.py --dds        # DDS로 연결된 서버 2대 시연
 uv run python tools/run_demo.py --dds --live # 계속 실행하며 실시간 모니터 열기 (Ctrl+C로 종료)
@@ -82,20 +82,22 @@ uv run python tools/run_demo.py --dds --live # 계속 실행하며 실시간 모
 ## 어디서부터 읽을까
 | 하고 싶은 일 | 문서 |
 |---|---|
-| 구조, 결정 근거, 코드 읽는 순서를 알고 싶다 | [길잡이](docs/guide.md) |
-| 설치하거나 다른 PC로 옮기고, 스키마를 갱신하고 싶다 | [설치와 이관](docs/setup.md) |
-| 서버와 노드를 직접 띄우고 메시지 흐름을 보고 싶다 | [실행과 모니터링](docs/running.md) |
-| 구간별 전송 형식과 규격 해석을 알고 싶다 | [규격과 전송 형태](docs/protocol.md) |
-| 사양서를 지키는지 증빙이 필요하다 | [적합성 확인서](docs/compliance.md) |
-| 기체 사이 무선 구간(EXI, IDL)을 쓰고 싶다 | [DMS 무선 구간](docs/dms_gateway.md) |
-| EXI 구현을 왜 이렇게 골랐는지 알고 싶다 | [EXI 구현 조사와 선정](docs/exi_survey.md) |
-| 관리 API를 쓰고 싶다 | [그래프 API](docs/graph_api.md), [트레이스 API](docs/trace_api.md) |
+| 구조, 결정 근거, 코드 읽는 순서를 알고 싶다<br>→ 구조·결정 근거·메시지 흐름·코드 읽는 순서·자주 하는 작업·겪은 문제 | [길잡이](docs/guide.md) |
+| 설치하거나 다른 PC로 옮기고, 스키마를 갱신하고 싶다<br>→ uv 환경 구성, 스크립트로 다른 PC(오프라인 포함) 이관, XSD 재반입 | [설치와 이관](docs/setup.md) |
+| 서버만 가져다 내 노드(서비스)를 붙이고 싶다<br>→ 서비스 등록, 메시지 틀 생성, Python·다른 언어 노드 예제, 오류별 대처 | [노드 만들기](docs/node_guide.md) |
+| 서버와 노드를 직접 띄우고 메시지 흐름을 보고 싶다<br>→ 시연·수동 실행 명령, 서버 포트, 실시간 모니터·그래프·CLI 도구 | [실행과 모니터링](docs/running.md) |
+| 구간별 전송 형식과 규격 해석을 알고 싶다<br>→ LA-CAL 선택 근거, 구간별 전송 형식, 규격 해석과 알려진 제약 | [규격과 전송 형태](docs/protocol.md) |
+| 사양서를 지키는지 증빙이 필요하다<br>→ CERT 14개 충족 근거, 공식 시험 도구 72개 통과 기록, 재현 절차 | [적합성 확인서](docs/compliance.md) |
+| 기체 사이 무선 구간(EXI, IDL)을 쓰고 싶다<br>→ 게이트웨이·IDL·EXI 코덱 구조, exip 결함·패치, 상호운용 결과와 점검법 | [DMS 무선 구간](docs/dms_gateway.md) |
+| EXI 구현을 왜 이렇게 골랐는지 알고 싶다<br>→ EXI 구현 13종 조사, exip 선정 이유, 3개 구현 상호 검증·W3C 시험 결과 | [EXI 구현 조사와 선정](docs/exi_survey.md) |
+| 관리 API를 쓰고 싶다<br>→ 그래프 API는 서비스·토픽 연결 그래프, 트레이스 API는 메시지별 타이밍 | [그래프 API](docs/graph_api.md), [트레이스 API](docs/trace_api.md) |
 
 ## 저장소 구성 (요약)
 | 폴더 | 내용 |
 |---|---|
 | `server/` | CAL Server: OWP 처리, OMS JSON ⇄ XML 변환과 XSD 검증, 라우팅, DDS 백엔드, 관리 API |
-| `client/` | asyncio CAL Client |
+| `client/` | asyncio CAL Client. 이 폴더만 복사해 다른 저장소에서 사용 가능(`websockets`만 필요) |
+| `examples/` | 노드 예제(`hello_node.py`, [노드 만들기](docs/node_guide.md)) |
 | `nodes/` | 시연 노드(`node_a`, `node_b`, `node_dms`) |
 | `dms/`, `idl/`, `native/` | DMS 무선 구간 게이트웨이, IDL, EXI 코덱 |
 | `config/` | 서버 설정(Network Configuration), 공식 시험 도구 설정 |

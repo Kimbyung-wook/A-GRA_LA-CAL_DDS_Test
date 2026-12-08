@@ -9,16 +9,16 @@
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/graph` | Merged snapshot: this server plus graphs received from other servers over DDS |
-| GET | `/graph/local` | This server only (the document each server publishes on DDS topic `lacal/graph`) |
-| GET | `/graph.dot` | Graphviz DOT of `/graph` (`dot -Tpng`) |
-| GET | `/services`, `/topics` | The service or topic nodes of `/graph` |
+| GET | `/graph` | Merged snapshot: this server + graphs from other servers over DDS |
+| GET | `/graph/local` | This server only; same document it publishes on DDS topic `lacal/graph` |
+| GET | `/graph.dot` | Graphviz DOT of `/graph` (render with `dot -Tpng`) |
+| GET | `/services`, `/topics` | Service / topic nodes of `/graph` |
 | GET | `/stats` | Router counters: `published`, `delivered`, `dropped`, `remote_in`, `remote_out`, `sessions` |
 | GET | `/healthz` | `ok` |
 | WS | `/graph/events` | `snapshot` first, then incremental events (below) |
-| WS | `/tap?topic=T&msg=M` | Every message routed on the server, filters optional (`topic echo`) |
+| WS | `/tap?topic=T&msg=M` | Every message routed on the server; filters optional (`topic echo`) |
 
-HTTP responses carry `Access-Control-Allow-Origin: *` so a browser page can be the viewer.
+- HTTP responses carry `Access-Control-Allow-Origin: *` → a browser page can be the viewer
 
 ## Snapshot (`GET /graph`)
 
@@ -50,20 +50,22 @@ HTTP responses carry `Access-Control-Allow-Origin: *` so a browser page can be t
 
 Semantics:
 
-* **Service node**: one live OWP connection after a successful `INIT`. Removed on disconnect.
-* **Topic node**: a *(CAL topic, message name)* pair, because an OWP subscription is keyed by both.
-  Topic nodes with the same id are shared between servers in the merged view. A topic node disappears
-  when no edge references it.
-* **pub edge**: created on the service's **first accepted PUB** (OWP has no advertise operation).
-  `active` becomes `false` when nothing was published for `graph.inactive_after_s` (default 10 s).
-* **sub edge**: exists from `SUB` until `UNSUB`/disconnect. `group` is the subscription group.
-  Counters count deliveries (`drop_count` = outbound queue full).
-* `rate_hz`: messages in the last 5 s divided by 5.
-* `declared`: the Service Contract view from the server config, to compare with what is observed.
+* **Service node**: one OWP connection after a successful `INIT`; removed on disconnect
+* **Topic node**: a *(CAL topic, message name)* pair (an OWP subscription is keyed by both)
+  * Same-id topic nodes shared between servers in the merged view
+  * Disappears when no edge references it
+* **pub edge**: created on the service's **first accepted PUB** (OWP has no advertise operation)
+  * `active` = `false` after no publish for `graph.inactive_after_s` (default 10 s)
+* **sub edge**: exists from `SUB` until `UNSUB` or disconnect
+  * `group`: subscription group
+  * Counters: deliveries (`drop_count` = dropped on full outbound queue)
+* `rate_hz`: messages in the last 5 s ÷ 5
+* `declared`: Service Contract pub/sub list from the server config; for comparison with observed
 
 ## Events (`WS /graph/events`)
 
-The first frame is `{"type": "snapshot", "graph": <snapshot>}`. After that:
+- First frame: `{"type": "snapshot", "graph": <snapshot>}`
+- Then:
 
 | `type` | Payload |
 |---|---|
@@ -71,14 +73,16 @@ The first frame is `{"type": "snapshot", "graph": <snapshot>}`. After that:
 | `node_removed` | `id` |
 | `edge_added` | `edge` |
 | `edge_removed` | `id` |
-| `remote_updated` / `remote_removed` | `remote_server_id`; re-read `GET /graph` for the merged view |
-| `stats` | `edges: [{id, msg_count, byte_count, rate_hz, drop_count, active}]` about once per second, local edges only |
+| `remote_updated` / `remote_removed` | `remote_server_id`; merged view re-reads `GET /graph` |
+| `stats` | `edges: [{id, msg_count, byte_count, rate_hz, drop_count, active}]`; about once per second, local edges only |
 
-Every event also carries `server_id` and `t` (epoch seconds). A slow observer can lose events
-(the queue is bounded) and should resynchronise with `GET /graph`.
+- Every event carries `server_id` and `t` (epoch seconds)
+- Bounded queue → slow observers may lose events; resync with `GET /graph`
 
 ## Suggested rendering (future viewer)
 
-Cytoscape.js or similar: services are ellipses and topics are boxes. Edge width follows `rate_hz`,
-inactive edges are grey, and a compound box groups the services of each server. Filters apply to
-message name, service and `primitive`.
+- Tool: Cytoscape.js or similar
+- Shapes: services as ellipses, topics as boxes
+- Edges: width follows `rate_hz`, inactive in grey
+- Compound box grouping each server's services
+- Filters: message name, service, `primitive`
