@@ -106,17 +106,3 @@ def fmt_ok() -> str:
 def fmt_err(code: str, detail: str = "") -> str:
     detail = " ".join(detail.split())  # keep it on one line
     return f"-ERR {code} {detail}".rstrip()
-
-
-# ---------------------------------------------------------------- client-side helpers
-def parse_server(text: str) -> Operation:
-    head = _split(text, 1)[0] if text.strip(" \t") else ""
-    if head in ("INFO",):
-        return Operation(head, tuple(_split(text, 1)[1:]))
-    if head == "MSG":
-        return Operation(head, tuple(_split(text, 2)[1:]))
-    if head == "+OK":
-        return Operation(head, ())
-    if head == "-ERR":
-        return Operation(head, tuple(_split(text, 2)[1:]))
-    raise OwpError(ILLEGAL_OPERATION, f"unknown server operation {head[:32]!r}")

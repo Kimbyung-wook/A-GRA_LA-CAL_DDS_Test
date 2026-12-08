@@ -1,4 +1,4 @@
-"""asyncio CAL Client for the OMS WebSocket Protocol (OWP 1.0)."""
+"""asyncio CAL Client for the OMS WebSocket Protocol (OWP 1.0). Depends only on websockets."""
 from __future__ import annotations
 
 import asyncio
@@ -10,7 +10,7 @@ from typing import Awaitable, Callable, Union
 
 from websockets.asyncio.client import ClientConnection, connect
 
-from server import owp_codec as owp
+from . import owp
 
 log = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ class LaCalClient:
         async for raw in self._ws:
             try:
                 op = owp.parse_server(raw)
-            except owp.OwpError:
+            except owp.FrameError:
                 log.warning("unexpected server frame: %.80s", raw)
                 continue
             if op.name == "MSG":
@@ -138,4 +138,4 @@ class LaCalClient:
 
 def owp_subprotocol():
     from websockets.typing import Subprotocol
-    return Subprotocol("owp")
+    return Subprotocol(owp.SUBPROTOCOL)

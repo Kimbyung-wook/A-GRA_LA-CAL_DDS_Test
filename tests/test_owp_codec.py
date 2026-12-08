@@ -40,5 +40,15 @@ def test_errors(text, code):
 def test_format_and_client_parse():
     assert owp.fmt_err(owp.ILLEGAL_STATE, "a\nb") == "-ERR Illegal-State a b"
     assert owp.fmt_err(owp.INTERNAL_ERROR) == "-ERR Internal-Error"
-    assert owp.parse_server('MSG s1 {"a": 1}').args == ("s1", '{"a": 1}')
-    assert owp.parse_server("-ERR Illegal-State sub id in use").args == ("Illegal-State", "sub id in use")
+
+
+def test_client_parses_what_the_server_formats():
+    # client/owp.py is a separate copy (client/ needs no server code); both must agree
+    from client import owp as client_owp
+    assert client_owp.parse_server(owp.fmt_msg("s1", '{"a": 1}')) == client_owp.ServerOp("MSG", ("s1", '{"a": 1}'))
+    assert client_owp.parse_server(owp.fmt_err(owp.ILLEGAL_STATE, "sub id in use")).args == ("Illegal-State", "sub id in use")
+    assert client_owp.parse_server(owp.fmt_err(owp.INTERNAL_ERROR)).args == ("Internal-Error",)
+    assert client_owp.parse_server(owp.fmt_ok()).name == "+OK"
+    assert client_owp.parse_server(owp.fmt_info({"a": [1, 2]})).args == ('{"a":[1,2]}',)
+    with pytest.raises(client_owp.FrameError):
+        client_owp.parse_server("BOGUS x")

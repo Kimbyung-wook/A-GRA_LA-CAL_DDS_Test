@@ -19,7 +19,7 @@ globs = ["*.md", "docs/*"]
 
 [[roles]]
 role = "개발"
-globs = ["server/*", "client/*", "dms/*", "idl/*", "native/*", "nodes/*", "schema/*",
+globs = ["server/*", "client/*", "examples/*", "dms/*", "idl/*", "native/*", "nodes/*", "schema/*",
          "config/*", "tools/*", "scripts/*", "tests/*",
          "pyproject.toml", "requirements.txt", "uv.lock"]
 
