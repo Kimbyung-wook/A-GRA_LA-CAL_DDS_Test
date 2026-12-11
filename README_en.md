@@ -5,7 +5,7 @@
 ## What this repository is
 * A Python program that actually exchanges **A-GRA 6.0a** messages (an open standard for the messages exchanged by aircraft mission software) between programs.
 * Programs connect through **OMS LA-CAL** (Language-Agnostic CAL, OMSC-SPC-013 RevB): any language reaches the message bus (CAL Server) over WebSocket and OMS JSON.
-* CAL Servers are linked with **Cyclone DDS**. Two demo nodes exchange the MS-interface DMS Minimum Message Set (MMS).
+* CAL Servers are linked with **Cyclone DDS**. DDS is an OMG standard middleware, and Cyclone DDS is an open-source implementation of it (Eclipse Foundation). Two demo nodes exchange the MS-interface DMS Minimum Message Set (MMS).
 
 ```mermaid
 flowchart LR

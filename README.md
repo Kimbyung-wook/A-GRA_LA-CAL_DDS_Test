@@ -5,7 +5,7 @@
 ## 이 저장소는 무엇인가
 * **A-GRA 6.0a**(항공 임무 소프트웨어끼리 주고받는 메시지 형식을 정한 공개 표준)의 메시지를 프로그램끼리 실제로 주고받는 Python 프로그램입니다.
 * 연결 방식은 **OMS LA-CAL**(Language-Agnostic CAL, OMSC-SPC-013 RevB)입니다. 프로그래밍 언어와 상관없이 WebSocket과 OMS JSON으로 메시지 통로(CAL Server)에 붙는 규격입니다.
-* CAL Server끼리는 **Cyclone DDS**로 연결합니다. 데모 노드 두 개가 MS 인터페이스의 DMS 최소 메시지 세트(MMS)를 주고받습니다.
+* CAL Server끼리는 **Cyclone DDS**로 연결합니다. DDS는 OMG 표준 미들웨어이고, Cyclone DDS는 이 표준을 따르는 오픈소스 구현(Eclipse 재단)입니다. 데모 노드 두 개가 MS 인터페이스의 DMS 최소 메시지 세트(MMS)를 주고받습니다.
 
 ```mermaid
 flowchart LR
